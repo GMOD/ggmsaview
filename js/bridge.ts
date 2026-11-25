@@ -179,8 +179,13 @@ function trackTable(model: Model, track: BasicTrack['model']) {
   if (kind === 'features') {
     return featureTrackTables(model, track)
   }
-  if (kind === 'text') {
+  if (kind === 'text' || kind === 'reference') {
     const scheme = colors?.letters ?? model.colorScheme
+    // the pinned reference row takes the alignment's own cell colors, per
+    // column under a dynamic scheme
+    const tileColor = tileColorFn(model)
+    const colorOf = (col: number, letter: string, value: string) =>
+      kind === 'reference' ? tileColor(col, letter) || undefined : scheme[value]
     const cells = table('col', 'letter', 'key', 'fill', 'text')
     const data = track.data ?? ''
     for (let col = 0; col < data.length; col++) {
@@ -189,7 +194,7 @@ function trackTable(model: Model, track: BasicTrack['model']) {
       if (value !== undefined && !colors?.isHidden(value)) {
         const fill =
           model.resolvedResidueColor.channel === 'fill'
-            ? hex(scheme[value])
+            ? hex(colorOf(col, letter, value))
             : undefined
         push(cells, {
           col: col + 1,

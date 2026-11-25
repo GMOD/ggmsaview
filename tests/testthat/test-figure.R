@@ -586,3 +586,18 @@ test_that("a gap matching the reference's gap keeps its character", {
   human <- cells[cells$y == -1, ]
   expect_equal(paste(human$letter, collapse = ""), "...A...")
 })
+
+test_that("the pinned reference row draws as its letters on its cells", {
+  skip_if_not_installed("ggplot2")
+  lay <- msaview_layout(msaview(msa = msa, relative_to = "mouse",
+                                residue_color = "clustal"))
+  track <- Filter(function(t) t$id == "reference-row", lay$tracks)[[1]]
+  expect_true(track$on)
+  expect_equal(paste(track$cells$letter, collapse = ""), "MKA-NSE")
+  letters <- letter_matrix(lay)
+  fills <- cell_colors(lay, letters, "fill")[2, ]
+  expect_equal(track$cells$fill, fills[match(track$cells$col, seq_along(fills))])
+  built <- ggplot2::ggplot_build(track_plot(track, lay))
+  expect_true(any(vapply(built$data, function(d)
+    identical(paste(d$label, collapse = ""), "MKA-NSE"), logical(1))))
+})

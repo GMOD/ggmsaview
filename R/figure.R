@@ -1014,6 +1014,7 @@ track_plot <- function(track, layout, letter_size = 2.5) {
     logo = logo_track(track),
     arc = arc_track(track, layout),
     text = text_track(track, layout, letter_size),
+    reference = text_track(track, layout, letter_size),
     highlights = highlight_track(track),
     features = feature_track(track, layout),
     ggplot2::ggplot()
