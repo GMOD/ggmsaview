@@ -11,7 +11,7 @@
 
 \item{e2}{A layer from \code{\link{geom_msa_highlight}},
 \code{\link{geom_msa_clade}}, \code{\link{geom_msa_track}},
-\code{\link{geom_msa_domains}},
+\code{\link{geom_msa_domains}}, \code{\link{geom_msa_mark}},
 \code{\link{geom_msa_rowdata}}, \code{\link{geom_msa_strip}},
 \code{\link{geom_msa_features}}, \code{\link{geom_msa_bar}},
 \code{\link{geom_msa_point}}, \code{\link{geom_msa_text}},

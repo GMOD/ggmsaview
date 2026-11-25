@@ -68,6 +68,19 @@
 #'   \code{"feature"} (default) lets a domain overlay fill the cells its spans
 #'   cover while \code{"residue"} keeps the residue colors under it.
 #'   \code{\link{scale_residue_color}} writes the same object as a layer.
+#' @param marks The feature marks drawn over the alignment's cells, in drawing
+#'   order, each over the features of \code{gff} its \code{filter} keeps. A
+#'   list of marks, each a list with \code{kind = "features"}, and optionally
+#'   \code{filter}, a list of tests each \code{list(field =, oneOf =)} or
+#'   \code{list(field =, range = c(min, max))} with \code{NA} for an open end,
+#'   which a feature passes when it passes every one; \code{encoding},
+#'   \code{list(fill = list(field =, scale =, legend =), text = list(field =))}
+#'   as a features panel takes it, or \code{fill = list(value =)} for one
+#'   color; and \code{height}, pixels, or \code{list(band =)}, a fraction of
+#'   the row height. A mark as tall as the row covers its cells, and a shorter
+#'   one is a bar at the foot of the row. \code{NULL} (the default) draws one
+#'   mark over every feature, the domain overlay, and \code{list()} draws none.
+#'   \code{\link{geom_msa_mark}} adds one mark as a layer.
 #' @param column_tracks Tracks supplied as data, drawn above the alignment
 #'   beside the computed conservation tracks. A list of tracks, each a list
 #'   with \code{id}, \code{name}, \code{kind} (\code{"bar"}, \code{"strip"},
@@ -329,7 +342,7 @@
 #' @export
 msaview <- function(msa = NULL, tree = NULL, gff = NULL,
                     msa_url = NULL, tree_url = NULL, gff_url = NULL,
-                    residue_color = NULL,
+                    residue_color = NULL, marks = NULL,
                     column_tracks = NULL, show_branch_len = NULL,
                     tree_order = NULL, tree_root = NULL,
                     highlights = NULL, highlight_columns = NULL,
@@ -364,6 +377,7 @@ msaview <- function(msa = NULL, tree = NULL, gff = NULL,
   props$gffUrl <- check_url(gff_url)
   props$features <- convert_features(gff)
   props$residueColor <- convert_residue_color(residue_color)
+  props$marks <- convert_marks(marks)
   props$columnTracks <- convert_column_tracks(column_tracks)
   props$showBranchLen <- show_branch_len
   props$treeOrder <- check_tree_order(tree_order)
@@ -609,11 +623,11 @@ convert_row_transform <- function(transform) {
 
 # `oneOf` stays an array at length one, and an NA end of `range` is JSON null,
 # an open end
-convert_row_filter <- function(test) {
+convert_row_filter <- function(test, what = "a row filter") {
   test <- as.list(test)
-  if (is.null(test$field)) stop("a row filter needs a 'field'")
+  if (is.null(test$field)) stop(what, " needs a 'field'")
   if (is.null(test$oneOf) == is.null(test$range)) {
-    stop("a row filter on '", test$field, "' needs one of 'values' (oneOf) ",
+    stop(what, " on '", test$field, "' needs one of 'values' (oneOf) ",
          "or 'range'")
   }
   if (!is.null(test$oneOf)) {
@@ -624,7 +638,7 @@ convert_row_filter <- function(test) {
       if (is.null(v) || is.na(v)) NA_real_ else as.numeric(v)
     }, numeric(1))
     if (length(ends) != 2) {
-      stop("a row filter's range is c(min, max), with NA for an open end")
+      stop(what, "'s range is c(min, max), with NA for an open end")
     }
     test$range <- I(ends)
   }
@@ -842,6 +856,54 @@ convert_selection <- function(selection) {
     selection$rows <- I(sanitize_names(selection$rows))
   }
   selection
+}
+
+# Each mark serializes as one JSON object, its `filter` an array of tests read
+# as a row filter's are, a field `fill` a color object, and `height` a number
+# of pixels or `{band}`
+convert_marks <- function(marks) {
+  if (is.null(marks)) return(NULL)
+  if (!is.list(marks)) {
+    stop("marks must be a list of marks, each a list with kind = \"features\"")
+  }
+  unname(lapply(marks, convert_mark))
+}
+
+convert_mark <- function(mark) {
+  mark <- as.list(mark)
+  mark$kind <- mark$kind %||% "features"
+  check_one_of(mark$kind, "a mark's kind", "features")
+  if (!is.null(mark$filter)) {
+    mark$filter <- unname(lapply(mark$filter, convert_row_filter,
+                                 what = "a mark's filter"))
+  }
+  if (!is.null(mark$encoding)) {
+    encoding <- as.list(mark$encoding)
+    if (!is.null(encoding$fill)) {
+      fill <- as.list(encoding$fill)
+      if (is.null(fill$field) == is.null(fill$value)) {
+        stop("a mark's fill needs a 'field' to read or a 'value', one color")
+      }
+      encoding$fill <- if (is.null(fill$field)) fill else convert_color(fill)
+    }
+    if (!is.null(encoding$text)) encoding$text <- as.list(encoding$text)
+    mark$encoding <- encoding
+  }
+  mark$height <- convert_mark_height(mark$height)
+  mark
+}
+
+convert_mark_height <- function(height) {
+  if (is.null(height)) {
+    NULL
+  } else if (is.list(height) && !is.null(height$band)) {
+    list(band = as.numeric(height$band))
+  } else if (is.numeric(height) && length(height) == 1) {
+    height
+  } else {
+    stop("a mark's height is a number of pixels or list(band =), got ",
+         deparse(height))
+  }
 }
 
 # One object per record, `start` a number and `row` a row name, which takes

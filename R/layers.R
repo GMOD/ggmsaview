@@ -7,7 +7,7 @@
 #' @param e1 An \code{msaview} htmlwidget.
 #' @param e2 A layer from \code{\link{geom_msa_highlight}},
 #'   \code{\link{geom_msa_clade}}, \code{\link{geom_msa_track}},
-#'   \code{\link{geom_msa_domains}},
+#'   \code{\link{geom_msa_domains}}, \code{\link{geom_msa_mark}},
 #'   \code{\link{geom_msa_rowdata}}, \code{\link{geom_msa_strip}},
 #'   \code{\link{geom_msa_features}}, \code{\link{geom_msa_bar}},
 #'   \code{\link{geom_msa_point}}, \code{\link{geom_msa_text}},
@@ -422,6 +422,119 @@ geom_msa_domains <- function(gff = NULL, gff_url = NULL) {
     return(msa_layer(set = list(features = convert_features(gff))))
   }
   msa_layer(set = list(gff = convert_gff(gff)))
+}
+
+#' A feature mark over the alignment's cells
+#'
+#' Draws the spans of the features the GFF carries over the alignment's cells,
+#' the ones \code{filter} keeps, with the span mark
+#' \code{\link{geom_msa_features}} draws in a panel: an arrow where a feature
+#' has a strand, a box otherwise. Each call adds one mark, drawn over the
+#' cells and under the letters after the marks added before it. Without any,
+#' the viewer draws one mark over every feature, the domain overlay; the first
+#' \code{geom_msa_mark()} replaces it, so a mark with no \code{filter} keeps
+#' every feature drawn.
+#'
+#' A mark as tall as the row covers its cells, over the residue colors too,
+#' and a letter on it contrasts against the last such span covering it. A
+#' shorter mark is a bar at the foot of the row, which the viewer parts from
+#' the residue colors by a strip of the background. With neither \code{height} nor
+#' \code{band} the mark follows the \code{field} of
+#' \code{\link{scale_residue_color}}: as tall as the row under
+#' \code{"feature"}, the default, and a bar under \code{"residue"}.
+#'
+#' \code{fill} names a field the spans are colored by, through a scale taking
+#' the arguments \code{\link{scale_row_color}} takes, and the mark lists its
+#' legend. Without \code{fill} or \code{color} a span takes the
+#' \code{featureFill} encoding's color, else its name's color in the domain
+#' palette, and a feature's own GFF \code{color=} wins over each.
+#' \code{\link{msaview_plot}} keys one fill scale per alignment, so the first
+#' mark with a legend keys its spans and the others draw in their colors
+#' without one.
+#'
+#' @param filter The features to draw. A named list, such as
+#'   \code{list(type = "exon")}, keeps a feature whose field takes one of the
+#'   values, compared as strings; an unnamed member
+#'   \code{list(field =, range = c(min, max))} keeps one whose number lies in
+#'   the range, \code{NA} for an open end. A feature is drawn when it passes
+#'   every test. NULL draws every feature.
+#' @param fill The feature field to color the spans by.
+#' @param color One color for every span, in place of \code{fill}.
+#' @param label The feature field drawn inside each span.
+#' @param height The spans' height in pixels, at most the row height.
+#' @param band The spans' height as a fraction of the row height, above 0 and
+#'   at most 1.
+#' @param range A palette name, or a vector of colors, for \code{fill}. A
+#'   named vector colors the values it names, its names read as
+#'   \code{domain}.
+#' @param domain Values of \code{fill} in legend order, or a threshold
+#'   scale's cuts.
+#' @param title The legend's title. Default: the \code{fill} field.
+#' @inheritParams scale_row_color
+#' @return A layer to add to a viewer with \code{+}.
+#'
+#' @examples
+#' \dontrun{
+#' calls <- data.frame(
+#'   row = c("ref", "read1", "read2"), start = c(2, 6, 10), end = c(10, 6, 10),
+#'   type = c("exon", "modified_base", "modified_base"),
+#'   probability = c(NA, 94, 12)
+#' )
+#' msaview(msa = "reads.fa", gff = calls, relative_to = "ref") +
+#'   scale_residue_color("jbrowse_dna", field = "residue") +
+#'   geom_msa_mark(list(type = "modified_base"), fill = "probability",
+#'                 type = "linear", domain_min = 0, domain_max = 100,
+#'                 range = c("#0000ff", "#ff0000"), band = 1,
+#'                 title = "modification %") +
+#'   geom_msa_mark(list(type = "exon"), height = 3)
+#' }
+#' @export
+geom_msa_mark <- function(filter = NULL, fill = NULL, color = NULL,
+                          label = NULL, height = NULL, band = NULL,
+                          range = NULL, domain = NULL, title = NULL,
+                          type = NULL, domain_min = NULL, domain_max = NULL,
+                          domain_mid = NULL, domain_quantile = NULL,
+                          reverse = NULL, labels = NULL,
+                          missing_label = NULL) {
+  if (!is.null(fill) && !is.null(color)) {
+    stop("geom_msa_mark takes fill, a field to color by, or color, one ",
+         "color, not both")
+  }
+  if (!is.null(height) && !is.null(band)) {
+    stop("geom_msa_mark takes height, in pixels, or band, a fraction of the ",
+         "row height, not both")
+  }
+  scale <- color_members(range, domain, title, type, domain_min, domain_max,
+                         domain_mid, domain_quantile, reverse, labels,
+                         missing_label)
+  if (is.null(fill) && length(scale) > 0) {
+    stop("geom_msa_mark's scale needs a field to color by, as fill = ")
+  }
+  encoding <- drop_null(list(
+    fill = if (!is.null(fill)) {
+      c(list(field = fill), scale)
+    } else if (!is.null(color)) {
+      list(value = color)
+    },
+    text = if (!is.null(label)) list(field = label)
+  ))
+  mark <- drop_null(list(
+    kind = "features", filter = mark_filter(filter),
+    encoding = if (length(encoding) > 0) encoding,
+    height = if (!is.null(band)) list(band = band) else height
+  ))
+  msa_layer(append = list(marks = convert_marks(list(mark))))
+}
+
+# a named member as the test that its field takes one of its values, and an
+# unnamed one as the test it writes
+mark_filter <- function(filter) {
+  if (is.null(filter)) return(NULL)
+  filter <- as.list(filter)
+  fields <- names(filter) %||% rep("", length(filter))
+  unname(Map(function(field, test) {
+    if (nzchar(field)) list(field = field, oneOf = test) else test
+  }, fields, filter))
 }
 
 #' The residue color scale, the channel it paints and the field it reads

@@ -193,6 +193,71 @@ test_that("an invalid channel or field is an error from either surface", {
   )
 })
 
+test_that("a mark layer and the marks argument build the same props", {
+  composed <- msaview(msa = msa) +
+    geom_msa_mark(list(type = "modified_base"), fill = "probability",
+                  type = "linear", range = c("#0000ff", "#ff0000"), band = 1) +
+    geom_msa_mark(list(type = "exon"), height = 3)
+  passed <- msaview(msa = msa, marks = list(
+    list(kind = "features",
+         filter = list(list(field = "type", oneOf = "modified_base")),
+         encoding = list(fill = list(
+           field = "probability",
+           scale = list(type = "linear", range = c("#0000ff", "#ff0000"))
+         )),
+         height = list(band = 1)),
+    list(kind = "features", filter = list(list(field = "type", oneOf = "exon")),
+         height = 3)
+  ))
+  json <- function(w) as.character(htmlwidgets:::toJSON(w$x$props$marks))
+  expect_equal(json(composed), json(passed))
+  expect_match(
+    json(composed),
+    '"filter":[{"field":"type","oneOf":["modified_base"]}]', fixed = TRUE
+  )
+  expect_match(json(composed), '"height":{"band":1}', fixed = TRUE)
+})
+
+test_that("marks left unset draw the overlay, and an empty list draws none", {
+  expect_false("marks" %in% names(msaview(msa = msa)$x$props))
+  none <- msaview(msa = msa, marks = list())
+  expect_match(as.character(htmlwidgets:::toJSON(none$x$props)),
+               '"marks":[]', fixed = TRUE)
+})
+
+test_that("a mark carries one color, a label and a range test", {
+  w <- msaview(msa = msa) +
+    geom_msa_mark(list(list(field = "qual", range = c(30, NA))),
+                  color = "#bbbbbb", label = "Name")
+  mark <- w$x$props$marks[[1]]
+  expect_equal(mark$encoding$fill, list(value = "#bbbbbb"))
+  expect_equal(mark$encoding$text$field, "Name")
+  expect_match(as.character(htmlwidgets:::toJSON(mark$filter)),
+               '"range":[30,null]', fixed = TRUE)
+  expect_null(mark$height)
+})
+
+test_that("mark layers accumulate in drawing order", {
+  w <- msaview(msa = msa) +
+    geom_msa_mark(list(type = "exon")) +
+    geom_msa_mark(list(type = "SNV"), band = 0.5)
+  expect_equal(
+    vapply(w$x$props$marks, function(m) m$filter[[1]]$oneOf[[1]], ""),
+    c("exon", "SNV")
+  )
+})
+
+test_that("a mark refuses what the viewer would not read", {
+  expect_error(geom_msa_mark(fill = "type", color = "red"), "not both")
+  expect_error(geom_msa_mark(height = 3, band = 0.5), "not both")
+  expect_error(geom_msa_mark(range = "set1"), "fill =")
+  expect_error(msaview(msa = msa, marks = list(list(kind = "arcs"))),
+               "features")
+  expect_error(msaview(msa = msa, marks = list(list(height = "tall"))),
+               "band")
+  expect_error(geom_msa_mark(list(list(field = "type"))), "a mark's filter")
+})
+
 test_that("coord_msa_row writes a record per row, and accumulates", {
   w <- msaview(msa = msa) +
     coord_msa_row(c("Homo sapiens", "Mouse"), start = c(146993531, 5),

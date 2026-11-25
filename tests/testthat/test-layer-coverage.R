@@ -208,6 +208,7 @@ test_that("every prop-carrying msaview argument has a layer", {
   layers <- list(
     geom_msa_domains("##gff-version 3"),
     geom_msa_domains(gff_url = "https://example.com/d.gff"),
+    geom_msa_mark(list(type = "exon"), height = 3),
     geom_msa_highlight(start = 1, end = 2),
     geom_msa_highlight(columns = 1),
     geom_msa_clade(c("Homo sapiens", "Mouse"), tips = 2),
@@ -236,6 +237,7 @@ test_that("every prop-carrying msaview argument has a layer", {
 
   from_args <- msaview(
     msa = msa, gff = "##gff-version 3", residue_color = "clustal",
+    marks = list(list(kind = "features", height = 3)),
     msa_url = "https://example.com/a.fa", tree_url = "https://example.com/t.nh",
     gff_url = "https://example.com/d.gff",
     column_tracks = list(list(id = "t", name = "t", kind = "bar", values = 1)),
@@ -294,7 +296,9 @@ test_that("every color-object layer writes every scale member", {
     geom_msa_text = do.call(geom_msa_text, c(list("f", color = "g"), args))$
       append$rowPanels[[1]]$encoding$color,
     geom_msa_nodepoint = do.call(geom_msa_nodepoint, args)$
-      append$encodings[[1]]
+      append$encodings[[1]],
+    geom_msa_mark = do.call(geom_msa_mark, c(list(fill = "f"), args))$
+      append$marks[[1]]$encoding$fill
   )
   for (i in seq_along(records)) {
     layer <- names(records)[[i]]

@@ -12,6 +12,7 @@ msaview(
   tree_url = NULL,
   gff_url = NULL,
   residue_color = NULL,
+  marks = NULL,
   column_tracks = NULL,
   show_branch_len = NULL,
   tree_order = NULL,
@@ -102,6 +103,20 @@ domain overlay mark each span with a bar under its row, and \code{field}
 \code{"feature"} (default) lets a domain overlay fill the cells its spans
 cover while \code{"residue"} keeps the residue colors under it.
 \code{\link{scale_residue_color}} writes the same object as a layer.}
+
+\item{marks}{The feature marks drawn over the alignment's cells, in drawing
+order, each over the features of \code{gff} its \code{filter} keeps. A
+list of marks, each a list with \code{kind = "features"}, and optionally
+\code{filter}, a list of tests each \code{list(field =, oneOf =)} or
+\code{list(field =, range = c(min, max))} with \code{NA} for an open end,
+which a feature passes when it passes every one; \code{encoding},
+\code{list(fill = list(field =, scale =, legend =), text = list(field =))}
+as a features panel takes it, or \code{fill = list(value =)} for one
+color; and \code{height}, pixels, or \code{list(band =)}, a fraction of
+the row height. A mark as tall as the row covers its cells, and a shorter
+one is a bar at the foot of the row. \code{NULL} (the default) draws one
+mark over every feature, the domain overlay, and \code{list()} draws none.
+\code{\link{geom_msa_mark}} adds one mark as a layer.}
 
 \item{column_tracks}{Tracks supplied as data, drawn above the alignment
 beside the computed conservation tracks. A list of tracks, each a list
