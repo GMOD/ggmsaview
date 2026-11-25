@@ -1,6 +1,6 @@
 {
-  "version": "11.0.0",
-  "commit": "4635a846170678f4185f13c58cfcccc0c3b52ccc",
+  "version": "11.1.0",
+  "commit": "5f890625565bcfab54bcf6342a01e2a78a672c7b",
   "props": [
     "msa",
     "tree",
@@ -23,10 +23,12 @@
     "relativeTo",
     "columnTracks",
     "residueMappings",
+    "rowCoordinates",
     "rowData",
     "encodings",
     "rowPanels",
     "rowTransform",
+    "marks",
     "drawTree",
     "treeAreaWidth",
     "showBranchLen",
