@@ -574,3 +574,15 @@ test_that("an identity scale paints each value the color it names", {
   tiles <- Filter(function(d) "fill" %in% names(d), built$data)[[1]]
   expect_equal(toupper(tiles$fill), toupper(cells$color))
 })
+
+test_that("a gap matching the reference's gap keeps its character", {
+  lay <- msaview_layout(msaview(msa = msa, relative_to = "mouse"))
+  letters <- letter_matrix(lay)
+  matches <- reference_matches(lay, letters)
+  expect_true(matches[3, 4])
+  cells <- letter_cells(lay, letters, matches)
+  fish <- cells[cells$y == -3, ]
+  expect_equal(paste(fish$letter, collapse = ""), ".R.-..Q")
+  human <- cells[cells$y == -1, ]
+  expect_equal(paste(human$letter, collapse = ""), "...A...")
+})

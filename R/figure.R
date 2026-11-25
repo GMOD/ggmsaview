@@ -582,7 +582,9 @@ letter_cells <- function(layout, letter_mat, matches) {
     letter = as.vector(letter_mat), color = as.vector(color),
     match = as.vector(matches), stringsAsFactors = FALSE
   )
-  cells$letter[cells$match] <- "."
+  # a matching gap keeps its own character, so a row spanning the reference's
+  # gap reads apart from one that does not reach it
+  cells$letter[cells$match & !cells$letter %in% c("-", ".")] <- "."
   cells[!is.na(cells$letter), ]
 }
 

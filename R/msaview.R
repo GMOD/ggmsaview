@@ -180,7 +180,8 @@
 #'   \code{\link{filter_msa_rows}}, \code{\link{arrange_msa_rows}} and
 #'   \code{\link{facet_msa_rows}} build it.
 #' @param relative_to A row name. Every other row draws as its differences from
-#'   that row, with matching residues as \code{.}.
+#'   that row, with matching residues as \code{.} and a gap matching its gap
+#'   as the gap.
 #' @param region A span to zoom and scroll to once the alignment loads, as
 #'   \code{list(start, end)} in alignment columns or
 #'   \code{list(row, start, end)} in residues of that row, 1-based inclusive.

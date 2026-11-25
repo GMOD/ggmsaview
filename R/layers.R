@@ -1150,7 +1150,9 @@ value_panel <- function(kind, field, color_field, scale, color_scale,
 #' Draw each row as its differences from one row
 #'
 #' Every other row draws as its differences from \code{row}, with matching
-#' residues as \code{.}, the reading aid comparative papers use.
+#' residues as \code{.}, the reading aid comparative papers use. A gap
+#' matching the row's gap keeps its \code{-}, so a row spanning the gap
+#' reads apart from one that does not reach it.
 #'
 #' @param row The row to compare against.
 #' @return A layer to add to a viewer with \code{+}.

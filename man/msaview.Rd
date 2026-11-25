@@ -227,7 +227,8 @@ or \code{"descending"}; and \code{facet}, \code{list(field =, sort =)}.
 \code{\link{facet_msa_rows}} build it.}
 
 \item{relative_to}{A row name. Every other row draws as its differences from
-that row, with matching residues as \code{.}.}
+that row, with matching residues as \code{.} and a gap matching its gap
+as the gap.}
 
 \item{region}{A span to zoom and scroll to once the alignment loads, as
 \code{list(start, end)} in alignment columns or
