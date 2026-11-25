@@ -13,7 +13,11 @@ import {
   valuePosition,
 } from '@lib/components/axis.ts'
 import { featureSpanMarks } from '@lib/components/msa/drawFeatureSpans.ts'
-import { domainOverlaySource } from '@lib/components/msa/renderBoxFeatureCanvasBlock.ts'
+import {
+  domainOverlaySource,
+  markCoversCells,
+  markOverlaySource,
+} from '@lib/components/msa/renderBoxFeatureCanvasBlock.ts'
 import { tileColorFn } from '@lib/components/msa/tileColor.ts'
 import { featurePanelSource } from '@lib/components/rowpanels/renderFeaturePanel.ts'
 import { barTrackValues } from '@lib/components/tracks/drawTracks.ts'
@@ -35,6 +39,7 @@ import { nodeField } from '@lib/treeDisplay.ts'
 import { adjustColorForContrast } from '@lib/util.ts'
 import { viewerSnapshot } from '@lib/viewerSnapshot.ts'
 
+import type { ResolvedMark } from '@lib/alignmentMarks.ts'
 import type { MSAViewerProps } from '@lib/components/MSAViewer.tsx'
 import type {
   SpanBand,
@@ -232,7 +237,7 @@ function spanTables<T extends SpanBand>(
   model: Model,
   source: SpanSource<T>,
   field: string | undefined,
-  title: string,
+  title: string | undefined,
   yOf = rowsDown(model),
 ) {
   const { rowHeight } = model
@@ -312,6 +317,84 @@ function featureTrackTables(model: Model, track: BasicTrack['model']) {
         y => y,
       )
     : undefined
+}
+
+/**
+ * The field a mark's fill reads and the title of the legend its scale lists:
+ * its own `encoding.fill`, the `featureFill` encoding where it names none, and
+ * no legend where it holds one color as `{value}`
+ */
+function markFill(model: Model, mark: ResolvedMark) {
+  const written = mark.encoding?.fill
+  const fill = fieldChannel(written)
+  const shared = model.featureFillEncoding
+  return fill
+    ? { field: fill.field, title: model.scaleOf(fill, 'features').title }
+    : written === undefined
+      ? { field: shared?.field, title: shared?.title ?? 'Domains' }
+      : { field: undefined, title: undefined }
+}
+
+/**
+ * Each alignment mark in drawing order, as renderBoxFeatureCanvasBlock draws
+ * it: its spans, and whether they cover the cells they lie on or draw as a bar
+ * at the foot of the row
+ */
+function markTables(model: Model) {
+  return model.actuallyShowDomains
+    ? model.resolvedMarks.map(mark => {
+        const { source, bar } = markOverlaySource(model, mark, model.leaves)
+        const { field, title } = markFill(model, mark)
+        return {
+          covers: markCoversCells(model, mark),
+          bar,
+          ...spanTables(model, source, field, title),
+        }
+      })
+    : []
+}
+
+/**
+ * Every mark's spans per row, numbered by the mark's place in drawing order,
+ * with the letter color a span gives the cells it `covers`
+ */
+function markBands(model: Model, rowOf: Map<string, number>) {
+  const bands = table(
+    'mark',
+    'row',
+    'start',
+    'end',
+    'label',
+    'accession',
+    'fill',
+    'stroke',
+    'text',
+    'covers',
+  )
+  model.resolvedMarks.forEach((mark, i) => {
+    const covers = model.actuallyShowDomains && markCoversCells(model, mark)
+    for (const [name, spans] of mark.bands) {
+      const row = rowOf.get(name)
+      if (row !== undefined) {
+        for (const { annotation, startCol, endCol } of spans) {
+          const color = mark.colors.get(annotation)
+          push(bands, {
+            mark: i + 1,
+            row,
+            start: startCol + 1,
+            end: endCol,
+            label: annotation.name,
+            accession: annotation.accession,
+            fill: hex(color?.fill),
+            stroke: hex(color?.stroke),
+            text: color ? contrastText(hex(color.fill)!) : undefined,
+            covers,
+          })
+        }
+      }
+    }
+  })
+  return bands
 }
 
 // drawAxis's spacing in components/axis.ts: the ticks tried first, and the
@@ -661,35 +744,6 @@ function figure(propsJson: string) {
     }
   }
 
-  const domains = table(
-    'row',
-    'start',
-    'end',
-    'label',
-    'accession',
-    'fill',
-    'stroke',
-    'text',
-  )
-  for (const [name, bands] of model.domainBands) {
-    const row = rowOf.get(name)
-    if (row !== undefined) {
-      for (const { annotation, startCol, endCol } of bands) {
-        const color = model.featureColors.get(annotation)
-        push(domains, {
-          row,
-          start: startCol + 1,
-          end: endCol,
-          label: annotation.name,
-          accession: annotation.accession,
-          fill: hex(color?.fill),
-          stroke: hex(color?.stroke),
-          text: color ? contrastText(hex(color.fill)!) : undefined,
-        })
-      }
-    }
-  }
-
   const highlights = table('start', 'end', 'row', 'label', 'color', 'mark')
   for (const h of model.resolvedHighlights) {
     const rows = h.rowIndices.length
@@ -735,12 +789,12 @@ function figure(propsJson: string) {
     letterMode: model.cellFill === 'none',
     lettersOverDomains:
       model.actuallyShowDomains &&
-      !model.subFeatureRows &&
-      !model.domainUnderline,
+      model.resolvedMarks.some(mark => markCoversCells(model, mark)),
     treeAreaWidth: model.effectiveTreeAreaWidth,
     cladeGutter: cladeGutter(model) ?? null,
     tree: treeTables(model) ?? null,
-    domains,
+    domains: markBands(model, rowOf),
+    marks: markTables(model),
     referencePositions: referencePositions(model),
     highlights,
     clades,

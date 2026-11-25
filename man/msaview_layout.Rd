@@ -11,12 +11,17 @@ msaview_layout(widget)
 }
 \value{
 An `msaview_layout`: a list with `rows`, `colors`, `tree`,
-  `domains`, `features`, `row_panels`, `highlights`, `clades`, `legends`,
-  `scale_problems`, `tracks`, `clade_gutter`, `num_columns`,
+  `domains`, `features`, `marks`, `row_panels`, `highlights`, `clades`,
+  `legends`, `scale_problems`, `tracks`, `clade_gutter`, `num_columns`,
   `file_columns`, `reference_positions`, `row_height`, `col_width`,
   `font_size`, `reference` and `fill_cells`.
 
-  `features` and each features panel hold `shapes`, one polygon per span
+  `marks` holds each feature mark over the alignment in drawing order, and
+  `features` the first of them. `domains` lists every mark's spans per row,
+  numbered by its `mark`, with the color a letter takes on a span that
+  `covers` its cells, as a mark as tall as the row does.
+
+  `features`, each mark and each features panel hold `shapes`, one polygon per span
   (an arrow where the feature has a strand) in pixels across and rows down,
   with the `key` its fill scale reads; the `labels` that fit; and the
   legend `title`. A bar or point panel holds `marks`, each row's mark in

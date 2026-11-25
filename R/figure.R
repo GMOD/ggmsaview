@@ -45,12 +45,17 @@ as_frame <- function(x) {
 #'
 #' @param widget A viewer from [msaview()], with any layers added.
 #' @return An `msaview_layout`: a list with `rows`, `colors`, `tree`,
-#'   `domains`, `features`, `row_panels`, `highlights`, `clades`, `legends`,
-#'   `scale_problems`, `tracks`, `clade_gutter`, `num_columns`,
+#'   `domains`, `features`, `marks`, `row_panels`, `highlights`, `clades`,
+#'   `legends`, `scale_problems`, `tracks`, `clade_gutter`, `num_columns`,
 #'   `file_columns`, `reference_positions`, `row_height`, `col_width`,
 #'   `font_size`, `reference` and `fill_cells`.
 #'
-#'   `features` and each features panel hold `shapes`, one polygon per span
+#'   `marks` holds each feature mark over the alignment in drawing order, and
+#'   `features` the first of them. `domains` lists every mark's spans per row,
+#'   numbered by its `mark`, with the color a letter takes on a span that
+#'   `covers` its cells, as a mark as tall as the row does.
+#'
+#'   `features`, each mark and each features panel hold `shapes`, one polygon per span
 #'   (an arrow where the feature has a strand) in pixels across and rows down,
 #'   with the `key` its fill scale reads; the `labels` that fit; and the
 #'   legend `title`. A bar or point panel holds `marks`, each row's mark in
@@ -131,6 +136,7 @@ msaview_layout <- function(widget) {
       scale_problems = records_frame(raw$scaleProblems,
                                      c("record", "rule", "slot", "message")),
       features = parse_spans(raw$features),
+      marks = lapply(raw$marks, parse_mark),
       row_panels = lapply(raw$rowPanels, parse_row_panel),
       tracks = lapply(raw$tracks, parse_track),
       num_columns = raw$numColumns,
@@ -156,6 +162,11 @@ parse_spans <- function(x) {
   if (is.null(x)) return(NULL)
   list(title = x$title, shapes = as_frame(x$shapes),
        labels = as_frame(x$labels))
+}
+
+parse_mark <- function(m) {
+  c(parse_spans(m),
+    list(covers = isTRUE(m$covers), bar = isTRUE(m$bar)))
 }
 
 parse_row_panel <- function(p) {
@@ -403,6 +414,7 @@ msaview_plot <- function(x, letters = NULL, letter_size = NULL, row_labels = NUL
 # and the cells take the scheme's fill again unless the letters carry it
 without_overlay <- function(layout) {
   layout$features <- NULL
+  layout$marks <- list()
   layout$domains <- NULL
   layout$letters_over_domains <- FALSE
   layout$fill_cells <- !layout$letter_mode
@@ -411,20 +423,22 @@ without_overlay <- function(layout) {
   layout
 }
 
-# The overlay and a features panel often color the same genes the same way,
-# under the default title and the panel's field. Titled alike, patchwork
-# collects the two keys as one.
+# A mark and a features panel often color the same genes the same way, under
+# the default title and the panel's field. Titled alike, patchwork collects the
+# two keys as one.
 merge_feature_keys <- function(layout) {
-  overlay <- layout$features$shapes
-  if (is.null(overlay)) return(layout)
   pairs <- function(shapes) unique(paste(shapes$key, shapes$fill))
-  for (panel in layout$row_panels) {
-    if (!is.null(panel$shapes) &&
-        setequal(pairs(overlay), pairs(panel$shapes))) {
-      layout$features$title <- panel$title
-      break
+  layout$marks <- lapply(layout$marks, function(mark) {
+    if (is.null(mark$shapes)) return(mark)
+    for (panel in layout$row_panels) {
+      if (!is.null(panel$shapes) &&
+          setequal(pairs(mark$shapes), pairs(panel$shapes))) {
+        mark$title <- panel$title
+        break
+      }
     }
-  }
+    mark
+  })
   layout
 }
 
@@ -545,10 +559,7 @@ alignment_plot <- function(layout, letters, letter_size, strip = FALSE) {
     )
   }
 
-  p <- p + tint_layer(layout)
-  domains <- layout$domains
-  p <- p + span_layers(layout$features, 3, layout,
-                       x = function(x) x / layout$col_width + 0.5)
+  p <- p + tint_layer(layout) + mark_layers(layout)
 
   if (draw_letters && n > 0 && m > 0) {
     p <- p + ggplot2::geom_text(
@@ -592,9 +603,35 @@ labels_plot <- function(layout) {
     )
 }
 
-# each letter's color as renderMSABlock picks it: against the domain box under
-# it, the reference wash, its own colored cell, or the plain background, and
-# in letter-color mode the scheme's color darkened until it reads
+# Each alignment mark in drawing order. A plot holds one fill scale, so the
+# first mark whose title names a legend keys its spans through that legend's
+# scale, as does every mark titled alike, and the others draw in their own
+# colors without a key.
+mark_layers <- function(layout) {
+  marks <- layout$marks
+  if (length(marks) == 0) return(list())
+  x <- function(x) x / layout$col_width + 0.5
+  y <- function(y) -y - 0.5
+  titles <- vapply(marks, function(m) m$title %||% NA_character_,
+                   character(1))
+  legends <- vapply(layout$legends, function(l) l$title %||% NA_character_,
+                    character(1))
+  keyed <- c(titles[!is.na(titles) & titles %in% legends], titles[1])[1]
+  mapped <- !is.na(titles) & titles %in% keyed
+  shapes <- do.call(rbind, lapply(marks[mapped], function(m) m$shapes))
+  layers <- unlist(Map(function(mark, keys) {
+    span_layers(mark, 3, layout, x = x, y = y, keyed = keys,
+                with_scale = FALSE)
+  }, marks, mapped), recursive = FALSE)
+  c(layers, if (!is.null(shapes)) {
+    list(fill_mapping(keyed, shapes$key, shapes$fill, layout)$scale)
+  })
+}
+
+# each letter's color as renderMSABlock picks it: against the last span
+# covering it, the reference wash, its own colored cell, or the plain
+# background, and in letter-color mode the scheme's color darkened until it
+# reads
 letter_cells <- function(layout, letter_mat, matches) {
   primary <- "#000000de"
   color <- if (layout$fill_cells) {
@@ -607,7 +644,7 @@ letter_cells <- function(layout, letter_mat, matches) {
   color[is.na(color) | matches] <- primary
   domains <- layout$domains
   if (layout$letters_over_domains && !is.null(domains)) {
-    for (i in seq_len(nrow(domains))) {
+    for (i in which(domains$covers)) {
       cols <- seq(domains$start[i], min(domains$end[i], ncol(color)))
       color[domains$row[i], cols] <- domains$text[i]
     }
@@ -624,23 +661,30 @@ letter_cells <- function(layout, letter_mat, matches) {
 }
 
 # the span mark as the bridge laid it out, x and y through the caller's
-# mappings from pixels or rows, filled by the value its scale reads
+# mappings from pixels or rows, filled by the value its scale reads, or with
+# `keyed = FALSE` in the colors the viewer gave it
 span_layers <- function(spans, letter_size, layout, x,
-                        y = function(y) -y - 0.5) {
+                        y = function(y) -y - 0.5, keyed = TRUE,
+                        with_scale = keyed) {
   if (is.null(spans$shapes)) return(list())
   shapes <- spans$shapes
   shapes$x <- x(shapes$x)
   shapes$y <- y(shapes$y)
-  fill <- fill_mapping(spans$title, shapes$key, shapes$fill, layout)
-  shapes$key <- fill$key
+  fill <- if (keyed) fill_mapping(spans$title, shapes$key, shapes$fill, layout)
+  if (keyed) shapes$key <- fill$key
   layers <- list(
     ggplot2::geom_polygon(
       data = shapes,
-      ggplot2::aes(x = .data$x, y = .data$y, group = .data$group,
-                   fill = .data$key),
-      colour = "grey25", linewidth = 0.25, show.legend = TRUE
+      if (keyed) {
+        ggplot2::aes(x = .data$x, y = .data$y, group = .data$group,
+                     fill = .data$key)
+      } else {
+        ggplot2::aes(x = .data$x, y = .data$y, group = .data$group,
+                     fill = I(.data$fill))
+      },
+      colour = "grey25", linewidth = 0.25, show.legend = keyed
     ),
-    fill$scale
+    if (with_scale) fill$scale
   )
   labels <- spans$labels
   if (!is.null(labels)) {

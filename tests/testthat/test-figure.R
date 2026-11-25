@@ -602,6 +602,87 @@ test_that("the pinned reference row draws as its letters on its cells", {
     identical(paste(d$label, collapse = ""), "MKA-NSE"), logical(1))))
 })
 
+reads <- ">ref\nACGTTCG-ATCGGA\n>read1\nACGTTCG-ATCGGA\n>read2\nACGTTCGTTTCGGA"
+calls <- data.frame(
+  row = c("ref", "read1", "read2"), start = c(2, 6, 10), end = c(10, 6, 10),
+  type = c("exon", "modified_base", "modified_base"),
+  probability = c(NA, 94, 12)
+)
+modifications <- function(w) {
+  w + geom_msa_mark(list(type = "modified_base"), fill = "probability",
+                    type = "linear", domain_min = 0, domain_max = 100,
+                    range = c("#0000ff", "#ff0000"), band = 1,
+                    title = "modification %")
+}
+
+test_that("marks draw in order, each in its own colors and height", {
+  skip_if_not_installed("ggplot2")
+  w <- modifications(msaview(msa = reads, gff = calls, relative_to = "ref") +
+    scale_residue_color("jbrowse_dna", field = "residue")) +
+    geom_msa_mark(list(type = "exon"), height = 3, color = "#2e7d32")
+  lay <- msaview_layout(w)
+  expect_true(lay$fill_cells)
+  expect_length(lay$marks, 2)
+  expect_equal(lay$marks[[1]]$title, "modification %")
+  expect_true(lay$marks[[1]]$covers)
+  expect_false(lay$marks[[1]]$bar)
+  expect_false(lay$marks[[2]]$covers)
+  expect_true(lay$marks[[2]]$bar)
+  expect_equal(lay$domains$mark, c(1, 1, 2))
+  expect_equal(lay$domains$fill[1:2], c("#f0000f", "#1f00e0"))
+  expect_equal(lay$domains$fill[3], "#2e7d32")
+  # the bar sits at the foot of the first row, 3 of its 16 pixels high, in
+  # rows down from that row's top edge
+  bar <- lay$marks[[2]]$shapes
+  expect_equal(range(bar$y), c(1 - 3 / 16, 1))
+
+  # a letter on the row-tall span contrasts against it; the bar leaves the
+  # letter on its cell
+  letters <- letter_matrix(lay)
+  cells <- letter_cells(lay, letters, reference_matches(lay, letters))
+  at <- function(row, col) cells[cells$y == -row & cells$x == col, ]
+  expect_equal(at(2, 6)$color, "#ffffff")
+  expect_equal(at(2, 6)$letter, ".")
+  expect_equal(at(1, 3)$color, cell_colors(lay, letters, "text")[1, 3])
+
+  built <- ggplot2::ggplot_build(alignment_plot(lay, TRUE, 3))
+  polygons <- Filter(function(d) "group" %in% names(d) && "fill" %in% names(d) &&
+                       !"label" %in% names(d), built$data)
+  expect_length(polygons, 2)
+  expect_equal(unique(polygons[[2]]$fill), "#2e7d32")
+  drift <- abs(grDevices::col2rgb(unique(polygons[[1]]$fill)) -
+                 grDevices::col2rgb(lay$domains$fill[1:2]))
+  expect_lte(max(drift), 12)
+  file <- tempfile(fileext = ".png")
+  ggplot2::ggsave(file, msaview_plot(w, tracks = FALSE), width = 6, height = 2)
+  expect_gt(file.size(file), 1000)
+})
+
+test_that("a row-tall mark covers its cells over the residue colors", {
+  lay <- msaview_layout(modifications(
+    msaview(msa = reads, gff = calls, residue_color = list(field = "residue"))
+  ))
+  expect_true(lay$fill_cells)
+  expect_true(lay$letters_over_domains)
+  expect_equal(lay$domains$covers, c(TRUE, TRUE))
+  # the exon passes no mark's filter, so it is drawn nowhere in the alignment
+  expect_false("exon" %in% lay$domains$label)
+})
+
+test_that("unset marks are the one overlay, and an empty list draws none", {
+  gff <- "##gff-version 3\nhuman\tpfam\tdomain\t2\t4\t.\t.\t.\tName=Dom"
+  overlay <- msaview_layout(msaview(msa = msa, gff = gff))
+  expect_length(overlay$marks, 1)
+  expect_equal(overlay$marks[[1]]$shapes, overlay$features$shapes)
+  expect_equal(overlay$domains$mark, 1)
+
+  none <- msaview_layout(msaview(msa = msa, gff = gff, marks = list()))
+  expect_length(none$marks, 0)
+  expect_null(none$domains)
+  expect_true(none$fill_cells)
+  expect_false(none$letters_over_domains)
+})
+
 test_that("the column axis numbers the reference row's own positions", {
   skip_if_not_installed("ggplot2")
   seqs <- c(ref = paste0(strrep("ACGT", 4), "--", strrep("ACGT", 6)),
