@@ -77,8 +77,9 @@ patchwork apply:
 
 - The viewer's own model runs in an embedded QuickJS engine (the
   [QuickJSR](https://cran.r-project.org/package=QuickJSR) package), so collapsed
-  clades, hidden gappy columns, color schemes, domains, highlights and
-  `relative_to` all come out as they do on screen. No Node or browser runs
+  clades, hidden gappy columns, color schemes, domains, feature marks,
+  highlights and `relative_to` all come out as they do on screen. No Node or
+  browser runs
 - The figure draws the viewer's row panels (strips, gene arrows, and bars,
   points and text as ggtree's `geom_facet()` facets under their axes), its
   column tracks (conservation, the sequence logo, arcs, Stockholm text rows and
@@ -90,6 +91,12 @@ patchwork apply:
   it, and patchwork collects the legends
 - A row transform's facet bands draw as labeled brackets beside the rows, and a
   view trimmed to its selection numbers its columns as the file does
+- The column axis numbers the `relative_to` row's own positions where
+  `coord_msa_row()` gives that row a coordinate system, as the viewer's
+  position ruler does
+- `msaview_plot()` holds one fill scale per alignment, so of several
+  `geom_msa_mark()`s the first with a legend keys its spans and the others
+  draw in their own colors without a key
 - `msaview_layout()` returns the tables behind the figure (rows, letter colors,
   tree segments, feature shapes, row panels, highlights, clades, column tracks)
   for your own layers
@@ -161,6 +168,7 @@ msaview(msa = "p53.aln", tree = "p53.nh") +
 | Layer                   | What it adds                                                      |
 | ----------------------- | ----------------------------------------------------------------- |
 | `geom_msa_domains()`    | a GFF3 file, URL, text or data frame of annotations               |
+| `geom_msa_mark()`       | the annotations a filter keeps, drawn over the cells              |
 | `geom_msa_highlight()`  | a data frame of spans, or one span from its arguments             |
 | `geom_msa_track()`      | a track of your numbers, text, arcs or spans                      |
 | `geom_msa_clade()`      | a rectangle, bracket, collapse or rotation of a clade             |
@@ -180,12 +188,14 @@ msaview(msa = "p53.aln", tree = "p53.nh") +
 | `arrange_msa_rows()`    | orders the rows by their fields, `desc()` for descending          |
 | `facet_msa_rows()`      | bands the rows by a field, each band labeled                      |
 | `coord_msa()`           | the span the viewer opens on                                      |
+| `coord_msa_row()`       | numbers a row's residues from a position of its own, as chrX's    |
 | `geom_msa_selection()`  | a block of columns and rows, selected, and the view trimmed to it |
 | `coord_tree()`          | the tree's child order (ladderize) and its root                   |
 | `theme_msa()`           | cell size, tree gutter, toolbar, light or dark                    |
 
 `geom_msa_highlight()`, `geom_msa_clade()`, `geom_msa_track()`,
-`geom_msa_structure()`, the row panel layers (`geom_msa_strip()`,
+`geom_msa_structure()`, `geom_msa_mark()`, `coord_msa_row()`, the row panel
+layers (`geom_msa_strip()`,
 `geom_msa_features()`, `geom_msa_bar()`, `geom_msa_point()`, `geom_msa_text()`),
 the encoding layers (`scale_row_color()`, `geom_msa_tiplab()`,
 `geom_msa_nodepoint()`) and `filter_msa_rows()` accumulate, so calling one twice
@@ -334,6 +344,39 @@ msaview(msa = seqs, gff = domains, residue_color = "clustalx_protein_dynamic")
 
 ![InterProScan domains rendered over an alignment](https://gmod.org/JBrowseMSA/media/example-domains.svg)
 
+### Feature marks
+
+The domains draw as one mark over every feature. `marks`, or one
+`geom_msa_mark()` per mark, draws the features a filter keeps instead, each
+mark in its own fill and height, in the order they are added:
+
+- A mark as tall as the row (`band = 1`) covers its cells, over the residue
+  colors too, and a letter on it contrasts against the last such span
+- A shorter one (`height = 3`, in pixels) is a bar at the foot of the row
+- With neither, a mark follows `residue_color`'s `field`: as tall as the row
+  under `"feature"`, a bar under `"residue"`
+- The first `geom_msa_mark()` replaces the default overlay, and
+  `msaview(marks = list())` draws no feature over the alignment
+
+```r
+calls <- data.frame(
+  row = c("ref", "read1", "read2"), start = c(2, 6, 10), end = c(10, 6, 10),
+  type = c("exon", "modified_base", "modified_base"),
+  probability = c(NA, 94, 12)
+)
+msaview(msa = reads, gff = calls, relative_to = "ref") +
+  scale_residue_color("jbrowse_dna", field = "residue") +
+  geom_msa_mark(list(type = "modified_base"), fill = "probability",
+                type = "linear", domain_min = 0, domain_max = 100,
+                range = c("#0000ff", "#ff0000"), band = 1,
+                title = "modification %") +
+  geom_msa_mark(list(type = "exon"), height = 3)
+```
+
+The reads keep their base colors and the `relative_to` dots, each modification
+call fills its cell from blue to red by its probability, and the exon draws as
+a bar under the reference row.
+
 ### Labeled highlights
 
 Mark a residue, a column range, or a set of rows, with a label saved in the
@@ -348,6 +391,21 @@ msaview(
     list(rows = c("GPCR_mouse"), label = "knockout", color = "rgba(0,120,255,0.2)")
   )
 )
+```
+
+### Row coordinates
+
+A row cut from a longer sequence can number its residues from its own start.
+`coord_msa_row("ref", start = 146993531, name = "chrX")` says residue 1 of
+`ref` is chrX:146,993,531. With `ref` as the `relative_to` row, the viewer's
+position ruler and `msaview_plot()`'s column axis number chrX's positions,
+skipping the columns where `ref` has a gap, and the tooltips print
+`chrX:146,993,540`. Every position a layer takes stays a residue of its row,
+counted from 1.
+
+```r
+msaview(msa = reads, relative_to = "ref") +
+  coord_msa_row("ref", start = 146993531, name = "chrX")
 ```
 
 ### A track from your own numbers
