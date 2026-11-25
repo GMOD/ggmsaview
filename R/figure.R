@@ -47,8 +47,8 @@ as_frame <- function(x) {
 #' @return An `msaview_layout`: a list with `rows`, `colors`, `tree`,
 #'   `domains`, `features`, `row_panels`, `highlights`, `clades`, `legends`,
 #'   `scale_problems`, `tracks`, `clade_gutter`, `num_columns`,
-#'   `file_columns`, `row_height`, `col_width`, `font_size`, `reference` and
-#'   `fill_cells`.
+#'   `file_columns`, `reference_positions`, `row_height`, `col_width`,
+#'   `font_size`, `reference` and `fill_cells`.
 #'
 #'   `features` and each features panel hold `shapes`, one polygon per span
 #'   (an arrow where the feature has a strand) in pixels across and rows down,
@@ -79,7 +79,10 @@ as_frame <- function(x) {
 #'   `scale_problems` lists each contradiction in a color object as its
 #'   `record`, `rule`, `slot` and `message`. `file_columns` gives the file's
 #'   column number of each drawn column, which hidden gappy columns and
-#'   `trim_to_selection` make differ from its position.
+#'   `trim_to_selection` make differ from its position. Where the
+#'   `relative_to` row has a `row_coordinates` record,
+#'   `reference_positions` gives that row's position at each drawn column,
+#'   `NA` where it has a gap, which the column axis numbers.
 #' @importFrom utils globalVariables
 #' @export
 #' @examples
@@ -132,6 +135,10 @@ msaview_layout <- function(widget) {
       tracks = lapply(raw$tracks, parse_track),
       num_columns = raw$numColumns,
       file_columns = vapply(raw$fileColumns, as.numeric, numeric(1)),
+      reference_positions = if (!is.null(raw$referencePositions)) {
+        vapply(raw$referencePositions, function(v)
+          if (is.null(v)) NA_real_ else as.numeric(v), numeric(1))
+      },
       row_height = raw$rowHeight,
       col_width = raw$colWidth,
       font_size = raw$fontSize,
@@ -458,6 +465,29 @@ column_ruler <- function(file_columns) {
   list(breaks = at[keep], labels = numbers[keep])
 }
 
+# A row's positions, NA where it has a gap, ticked as the viewer's position
+# ruler ticks them: each multiple of the smallest 1, 2 or 5 x 10^k step that
+# keeps the widest label clear of the next, over the column its residue
+# occupies, with thousands separators. A label is 1.7 mm a character at the
+# axis text size, and the alignment about 5 inches wide, as it is in a figure
+# 8 inches wide beside its tree and row names.
+position_ruler <- function(positions) {
+  ends <- range(positions, na.rm = TRUE)
+  print_position <- function(x) {
+    format(x, big.mark = ",", scientific = FALSE, trim = TRUE)
+  }
+  room <- (1.7 * max(nchar(print_position(ends))) + 3) /
+    (127 / length(positions))
+  steps <- outer(c(1, 2, 5), 10^(0:15))
+  step <- min(steps[steps >= room])
+  first <- ceiling(ends[1] / step)
+  numbers <- (first + seq_len(max(0, floor(ends[2] / step) - first + 1)) - 1) *
+    step
+  at <- match(numbers, positions)
+  keep <- !is.na(at) & at <= length(positions) * 0.96
+  list(breaks = at[keep], labels = print_position(numbers[keep]))
+}
+
 #' @exportS3Method knitr::knit_print
 knit_print.msaview <- function(x, ..., options = NULL) {
   if (knitr::is_html_output() ||
@@ -494,7 +524,12 @@ alignment_plot <- function(layout, letters, letter_size, strip = FALSE) {
   matches <- reference_matches(layout, letter_mat)
   draw_letters <- letters
 
-  ruler <- column_ruler(layout$file_columns %||% seq_len(m))
+  positions <- layout$reference_positions
+  ruler <- if (any(!is.na(positions))) {
+    position_ruler(positions)
+  } else {
+    column_ruler(layout$file_columns %||% seq_len(m))
+  }
   p <- ggplot2::ggplot() + bare_theme() + row_scale(layout, FALSE) +
     ggplot2::scale_colour_identity() +
     ggplot2::scale_x_continuous(limits = c(0.5, m + 0.5), expand = c(0, 0),

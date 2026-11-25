@@ -30,6 +30,7 @@ import { CHAR_WIDTH_RATIO } from '@lib/measureTextCanvas.ts'
 import MSAModelF from '@lib/model.ts'
 import { fieldChannel } from '@lib/scales.ts'
 import { columnLogoStack } from '@lib/sequenceLogo.ts'
+import { coordinateOf } from '@lib/rowCoordinates.ts'
 import { nodeField } from '@lib/treeDisplay.ts'
 import { adjustColorForContrast } from '@lib/util.ts'
 import { viewerSnapshot } from '@lib/viewerSnapshot.ts'
@@ -603,6 +604,27 @@ function treeTables(model: Model) {
   }
 }
 
+/**
+ * Each drawn column's position in the `rowCoordinates` of the `relativeTo`
+ * row, null where that row has a gap, which the viewer's position ruler
+ * numbers; null where that row has no record
+ */
+function referencePositions(model: Model) {
+  const { relativeTo, numColumns } = model
+  const coordinates =
+    relativeTo === undefined
+      ? undefined
+      : model.rowCoordinatesByRow.get(relativeTo)
+  return relativeTo !== undefined && coordinates
+    ? Array.from({ length: numColumns }, (_, col) => {
+        const residue = model.visibleColToSeqPosOneBased(relativeTo, col)
+        return residue === undefined
+          ? null
+          : coordinateOf(coordinates, residue)
+      })
+    : null
+}
+
 function figure(propsJson: string) {
   const props = JSON.parse(propsJson) as MSAViewerProps
   const model = MSAModelF().create(viewerSnapshot(props))
@@ -719,6 +741,7 @@ function figure(propsJson: string) {
     cladeGutter: cladeGutter(model) ?? null,
     tree: treeTables(model) ?? null,
     domains,
+    referencePositions: referencePositions(model),
     highlights,
     clades,
     legends: legendTables(model),

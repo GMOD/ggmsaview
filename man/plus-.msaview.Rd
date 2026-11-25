@@ -18,7 +18,8 @@
 \code{\link{geom_msa_nodepoint}}, \code{\link{geom_msa_tiplab}},
 \code{\link{scale_residue_color}},
 \code{\link{scale_row_color}}, \code{\link{theme_msa}},
-\code{\link{coord_msa}}, \code{\link{geom_msa_selection}},
+\code{\link{coord_msa}}, \code{\link{coord_msa_row}},
+\code{\link{geom_msa_selection}},
 \code{\link{filter_msa_rows}}, \code{\link{arrange_msa_rows}} or
 \code{\link{facet_msa_rows}}.}
 }

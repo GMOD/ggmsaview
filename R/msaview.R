@@ -6,7 +6,8 @@
 #'
 #' \code{msaview} replaces whitespace and the Newick grammar characters in row
 #' names with underscores, in the alignment, the tree, the row a features data
-#' frame names, and the row a highlight or column track names. Without that,
+#' frame names, and the row a highlight, a column track or a
+#' \code{row_coordinates} record names. Without that,
 #' ape writes \code{Homo sapiens} as \code{Homo_sapiens}, the FASTA header keeps
 #' the space, the viewer reads that row as \code{Homo}, and no tree tip matches
 #' it.
@@ -182,6 +183,17 @@
 #' @param relative_to A row name. Every other row draws as its differences from
 #'   that row, with matching residues as \code{.} and a gap matching its gap
 #'   as the gap.
+#' @param row_coordinates The coordinate system each row's residues are
+#'   numbered in, as a data frame with columns \code{row}, \code{start} and
+#'   optionally \code{name}, or a list of \code{list(row =, start =, name =)}:
+#'   residue 1 of \code{row} is position \code{start} of the sequence
+#'   \code{name}, the row's own name where absent, as for a reference row cut
+#'   from chrX at 146,993,531. With a record for the \code{relative_to} row,
+#'   the viewer's position ruler and \code{\link{msaview_plot}}'s column axis
+#'   number that row's positions, and the tooltips print
+#'   \code{chrX:146,993,540}. Every position another argument takes stays a
+#'   residue of its row, counted from 1. \code{\link{coord_msa_row}} writes
+#'   the same records as a layer.
 #' @param region A span to zoom and scroll to once the alignment loads, as
 #'   \code{list(start, end)} in alignment columns or
 #'   \code{list(row, start, end)} in residues of that row, 1-based inclusive.
@@ -325,6 +337,7 @@ msaview <- function(msa = NULL, tree = NULL, gff = NULL,
                     residue_mappings = NULL, row_data = NULL,
                     encodings = NULL, row_panels = NULL,
                     row_transform = NULL, relative_to = NULL,
+                    row_coordinates = NULL,
                     region = NULL, selection = NULL, trim_to_selection = NULL,
                     col_width = NULL, row_height = NULL,
                     allowed_gappyness = NULL, draw_tree = NULL,
@@ -364,6 +377,7 @@ msaview <- function(msa = NULL, tree = NULL, gff = NULL,
   props$rowPanels <- convert_row_panels(row_panels)
   props$rowTransform <- convert_row_transform(row_transform)
   props$relativeTo <- sanitize_names_or_null(relative_to)
+  props$rowCoordinates <- convert_row_coordinates(row_coordinates)
   props$region <- convert_region(region)
   props$selection <- convert_selection(selection)
   props$trimToSelection <- trim_to_selection
@@ -828,6 +842,37 @@ convert_selection <- function(selection) {
     selection$rows <- I(sanitize_names(selection$rows))
   }
   selection
+}
+
+# One object per record, `start` a number and `row` a row name, which takes
+# the substitution the alignment and the tree take. A data frame gives one
+# record per row, and an NA name leaves the record its row's own name.
+convert_row_coordinates <- function(records) {
+  if (is.null(records)) return(NULL)
+  if (is.data.frame(records)) {
+    records <- lapply(seq_len(nrow(records)), function(i) {
+      drop_null(lapply(c(row = "row", start = "start", name = "name"),
+                       function(field) field_of(records, i, field)))
+    })
+  } else if (is.list(records) && !is.null(records$row)) {
+    records <- list(records)
+  }
+  if (!is.list(records)) {
+    stop("row_coordinates must be a data frame or a list of records, each ",
+         "with row and start")
+  }
+  unname(lapply(records, function(record) {
+    record <- as.list(record)
+    for (field in c("row", "start")) {
+      if (is.null(record[[field]])) {
+        stop("a row_coordinates record is missing '", field, "'")
+      }
+    }
+    record$row <- sanitize_names(record$row)
+    record$start <- as.numeric(record$start)
+    if (!is.null(record$name)) record$name <- as.character(record$name)
+    record
+  }))
 }
 
 # The residueColor object, from itself as a list or from its scale alone: a

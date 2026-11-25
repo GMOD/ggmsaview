@@ -25,6 +25,7 @@ msaview(
   row_panels = NULL,
   row_transform = NULL,
   relative_to = NULL,
+  row_coordinates = NULL,
   region = NULL,
   selection = NULL,
   trim_to_selection = NULL,
@@ -230,6 +231,18 @@ or \code{"descending"}; and \code{facet}, \code{list(field =, sort =)}.
 that row, with matching residues as \code{.} and a gap matching its gap
 as the gap.}
 
+\item{row_coordinates}{The coordinate system each row's residues are
+numbered in, as a data frame with columns \code{row}, \code{start} and
+optionally \code{name}, or a list of \code{list(row =, start =, name =)}:
+residue 1 of \code{row} is position \code{start} of the sequence
+\code{name}, the row's own name where absent, as for a reference row cut
+from chrX at 146,993,531. With a record for the \code{relative_to} row,
+the viewer's position ruler and \code{\link{msaview_plot}}'s column axis
+number that row's positions, and the tooltips print
+\code{chrX:146,993,540}. Every position another argument takes stays a
+residue of its row, counted from 1. \code{\link{coord_msa_row}} writes
+the same records as a layer.}
+
 \item{region}{A span to zoom and scroll to once the alignment loads, as
 \code{list(start, end)} in alignment columns or
 \code{list(row, start, end)} in residues of that row, 1-based inclusive.}
@@ -279,7 +292,8 @@ both alignments and phylogenetic trees.
 \details{
 \code{msaview} replaces whitespace and the Newick grammar characters in row
 names with underscores, in the alignment, the tree, the row a features data
-frame names, and the row a highlight or column track names. Without that,
+frame names, and the row a highlight, a column track or a
+\code{row_coordinates} record names. Without that,
 ape writes \code{Homo sapiens} as \code{Homo_sapiens}, the FASTA header keeps
 the space, the viewer reads that row as \code{Homo}, and no tree tip matches
 it.

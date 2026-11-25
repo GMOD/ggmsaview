@@ -13,8 +13,8 @@ msaview_layout(widget)
 An `msaview_layout`: a list with `rows`, `colors`, `tree`,
   `domains`, `features`, `row_panels`, `highlights`, `clades`, `legends`,
   `scale_problems`, `tracks`, `clade_gutter`, `num_columns`,
-  `file_columns`, `row_height`, `col_width`, `font_size`, `reference` and
-  `fill_cells`.
+  `file_columns`, `reference_positions`, `row_height`, `col_width`,
+  `font_size`, `reference` and `fill_cells`.
 
   `features` and each features panel hold `shapes`, one polygon per span
   (an arrow where the feature has a strand) in pixels across and rows down,
@@ -45,7 +45,10 @@ An `msaview_layout`: a list with `rows`, `colors`, `tree`,
   `scale_problems` lists each contradiction in a color object as its
   `record`, `rule`, `slot` and `message`. `file_columns` gives the file's
   column number of each drawn column, which hidden gappy columns and
-  `trim_to_selection` make differ from its position.
+  `trim_to_selection` make differ from its position. Where the
+  `relative_to` row has a `row_coordinates` record,
+  `reference_positions` gives that row's position at each drawn column,
+  `NA` where it has a gap, which the column axis numbers.
 }
 \description{
 Runs the viewer's own model, in an embedded QuickJS engine, over the

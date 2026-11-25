@@ -193,6 +193,21 @@ test_that("an invalid channel or field is an error from either surface", {
   )
 })
 
+test_that("coord_msa_row writes a record per row, and accumulates", {
+  w <- msaview(msa = msa) +
+    coord_msa_row(c("Homo sapiens", "Mouse"), start = c(146993531, 5),
+                  name = c("chrX", NA)) +
+    coord_msa_row("Mouse", start = 9)
+  records <- w$x$props$rowCoordinates
+  expect_length(records, 3)
+  expect_equal(records[[1]], list(row = "Homo_sapiens", start = 146993531,
+                                  name = "chrX"))
+  expect_equal(names(records[[2]]), c("row", "start"))
+  expect_equal(records[[3]]$start, 9)
+  expect_match(as.character(htmlwidgets:::toJSON(records[[1]])),
+               '"start":146993531', fixed = TRUE)
+})
+
 test_that("theme_msa sets the chrome under its camelCase names", {
   w <- msaview(msa = msa) +
     theme_msa("dark", col_width = 14, draw_tree = FALSE, hide_header = TRUE)

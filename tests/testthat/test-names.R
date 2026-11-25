@@ -51,6 +51,22 @@ test_that("a row table is keyed by the name the alignment uses", {
   expect_equal(names(from_list), "Homo_sapiens")
 })
 
+test_that("a row_coordinates record names the row the alignment uses", {
+  records <- ggmsaview:::convert_row_coordinates(data.frame(
+    row = c("Homo sapiens", "chr1:1-100"), start = c(120, 146993531),
+    name = c("P04637", NA)
+  ))
+  expect_equal(vapply(records, function(r) r$row, ""),
+               c("Homo_sapiens", "chr1_1-100"))
+  expect_equal(records[[1]]$name, "P04637")
+  expect_null(records[[2]]$name)
+
+  layer <- coord_msa_row("Homo sapiens", start = 120)
+  expect_equal(layer$append$rowCoordinates[[1]]$row, "Homo_sapiens")
+  passed <- msaview(row_coordinates = list(row = "Homo sapiens", start = 120))
+  expect_equal(passed$x$props$rowCoordinates[[1]]$row, "Homo_sapiens")
+})
+
 test_that("a name that needs no rewriting is left alone", {
   expect_equal(ggmsaview:::sanitize_names(c("seq1", "UniProt|P1|X")),
                c("seq1", "UniProt|P1|X"))

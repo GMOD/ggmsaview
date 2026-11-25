@@ -601,3 +601,26 @@ test_that("the pinned reference row draws as its letters on its cells", {
   expect_true(any(vapply(built$data, function(d)
     identical(paste(d$label, collapse = ""), "MKA-NSE"), logical(1))))
 })
+
+test_that("the column axis numbers the reference row's own positions", {
+  skip_if_not_installed("ggplot2")
+  seqs <- c(ref = paste0(strrep("ACGT", 4), "--", strrep("ACGT", 6)),
+            read = substr(strrep("ACGT", 11), 1, 42))
+  w <- msaview(msa = seqs, relative_to = "ref") +
+    coord_msa_row("ref", start = 146993531, name = "chrX")
+  lay <- msaview_layout(w)
+  positions <- lay$reference_positions
+  expect_equal(positions[1:3], 146993531 + 0:2)
+  expect_equal(positions[17:18], c(NA_real_, NA_real_))
+  expect_equal(positions[19], 146993531 + 16)
+
+  ruler <- position_ruler(positions)
+  expect_match(ruler$labels, "^146,993,5[0-9]0$")
+  expect_equal(gsub(",", "", ruler$labels),
+               format(positions[ruler$breaks], scientific = FALSE))
+  x <- alignment_plot(lay, TRUE, 2)$scales$get_scales("x")
+  expect_equal(x$get_labels(), ruler$labels)
+
+  plain <- msaview_layout(msaview(msa = seqs, relative_to = "ref"))
+  expect_null(plain$reference_positions)
+})

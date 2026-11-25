@@ -14,7 +14,8 @@
 #'   \code{\link{geom_msa_nodepoint}}, \code{\link{geom_msa_tiplab}},
 #'   \code{\link{scale_residue_color}},
 #'   \code{\link{scale_row_color}}, \code{\link{theme_msa}},
-#'   \code{\link{coord_msa}}, \code{\link{geom_msa_selection}},
+#'   \code{\link{coord_msa}}, \code{\link{coord_msa_row}},
+#'   \code{\link{geom_msa_selection}},
 #'   \code{\link{filter_msa_rows}}, \code{\link{arrange_msa_rows}} or
 #'   \code{\link{facet_msa_rows}}.
 #' @return The viewer, carrying the layer.
@@ -544,6 +545,43 @@ coord_tree <- function(order = NULL, root = NULL) {
 coord_msa <- function(start, end, row = NULL) {
   msa_layer(set = list(
     region = convert_region(drop_null(list(start = start, end = end, row = row)))
+  ))
+}
+
+#' Number a row's residues in a coordinate system of your own
+#'
+#' Says that residue 1 of \code{row} is position \code{start} of the
+#' sequence \code{name}, as for a reference row cut from chrX at 146,993,531,
+#' or a protein row that begins at residue 120 of its protein. With a record
+#' for the row \code{\link{stat_msa_diff}} compares against, the viewer's
+#' position ruler and the column axis \code{\link{msaview_plot}} draws number
+#' that row's positions, skipping the columns where it has a gap, and the
+#' tooltips print a position as \code{chrX:146,993,540}. Every position a
+#' layer takes stays a residue of its row, counted from 1.
+#'
+#' The arguments are vectors, one record per element, so one call can number
+#' several rows. Each call adds its records, and where several name one row
+#' the last applies. The viewer's ruler is a track it leaves off by default;
+#' a record does not turn it on.
+#'
+#' @param row Row names.
+#' @param start The position of each row's first residue.
+#' @param name The sequence the positions are on, printed before them. Default:
+#'   the row's own name.
+#' @return A layer to add to a viewer with \code{+}.
+#'
+#' @examples
+#' \dontrun{
+#' msaview(msa = "reads.fa") +
+#'   stat_msa_diff("reference") +
+#'   coord_msa_row("reference", start = 146993531, name = "chrX")
+#' }
+#' @export
+coord_msa_row <- function(row, start, name = NULL) {
+  records <- data.frame(row = row, start = start, stringsAsFactors = FALSE)
+  if (!is.null(name)) records$name <- name
+  msa_layer(append = list(
+    rowCoordinates = convert_row_coordinates(records)
   ))
 }
 
