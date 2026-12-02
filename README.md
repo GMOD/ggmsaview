@@ -82,14 +82,14 @@ patchwork apply:
   browser runs
 - The figure draws the viewer's row panels (strips, gene arrows, and bars,
   points and text as ggtree's `geom_facet()` facets under their axes), its
-  column tracks (conservation, the sequence logo, arcs, Stockholm text rows and
+  column tracks (conservation, the sequence logo, links, Stockholm text rows and
   your own `geom_msa_track()`s), and the tree's node points and tip labels
 - Domains, gene arrows, strips, node points and the marks of a track or panel
   colored by a scale map `fill` or `colour` through a `scale_fill_manual()`
   seeded with the viewer's colors, or for a linear or log scale a
   `scale_fill_gradientn()` over its ramp, so a `scale_fill_*()` you add replaces
   it, and patchwork collects the legends
-- A row transform's facet bands draw as labeled brackets beside the rows, and a
+- The facet bands draw as labeled brackets beside the rows, and a
   view trimmed to its selection numbers its columns as the file does
 - The column axis numbers the `relative_to` row's own positions where
   `coord_msa_row()` gives that row a coordinate system, as the viewer's
@@ -170,8 +170,8 @@ msaview(msa = "p53.aln", tree = "p53.nh") +
 | `geom_msa_domains()`    | a GFF3 file, URL, text or data frame of annotations               |
 | `geom_msa_mark()`       | the annotations a filter keeps, drawn over the cells              |
 | `geom_msa_highlight()`  | a data frame of spans, or one span from its arguments             |
-| `geom_msa_track()`      | a track of your numbers, text, arcs or spans                      |
-| `geom_msa_clade()`      | a rectangle, bracket, collapse or rotation of a clade             |
+| `geom_msa_track()`      | a track of your numbers, text, links or spans                     |
+| `geom_msa_clade()`      | a band or bracket over a clade, or its collapse, focus or rotation |
 | `geom_msa_structure()`  | which structure residue each row residue is                       |
 | `geom_msa_rowdata()`    | a data frame of extra fields per row                              |
 | `geom_msa_strip()`      | a color strip beside the tree from one of those fields            |
@@ -180,8 +180,9 @@ msaview(msa = "p53.aln", tree = "p53.nh") +
 | `geom_msa_point()`      | a dot per row beside the tree from a numeric field, with an axis  |
 | `geom_msa_text()`       | a field printed beside each row                                   |
 | `geom_msa_tiplab()`     | a field printed as each tip label                                 |
+| `geom_msa_featurelab()` | a feature field printed inside each span                          |
 | `geom_msa_nodepoint()`  | colors each internal node's bubble by its support                 |
-| `scale_row_color()`     | colors a tip label, a row tint or a branch by a field             |
+| `scale_row_color()`     | colors the labels, the rows, the branches or the features by a field |
 | `scale_residue_color()` | the residue colors, the channel they paint, the field they read   |
 | `stat_msa_diff()`       | draws every row as its differences from one row                   |
 | `filter_msa_rows()`     | keeps the rows whose field takes some values or lies in a range   |
@@ -196,19 +197,34 @@ msaview(msa = "p53.aln", tree = "p53.nh") +
 `geom_msa_highlight()`, `geom_msa_clade()`, `geom_msa_track()`,
 `geom_msa_structure()`, `geom_msa_mark()`, `coord_msa_row()`, the row panel
 layers (`geom_msa_strip()`,
-`geom_msa_features()`, `geom_msa_bar()`, `geom_msa_point()`, `geom_msa_text()`),
-the encoding layers (`scale_row_color()`, `geom_msa_tiplab()`,
-`geom_msa_nodepoint()`) and `filter_msa_rows()` accumulate, so calling one twice
-adds two. The others replace what an earlier layer set.
+`geom_msa_features()`, `geom_msa_bar()`, `geom_msa_point()`, `geom_msa_text()`)
+and `filter_msa_rows()` accumulate, so calling one twice adds two. The others
+replace what an earlier layer set: `scale_row_color()`, `geom_msa_tiplab()`,
+`geom_msa_featurelab()` and `geom_msa_nodepoint()` each write one member of a
+part, such as `labels$encoding$color`, and leave its other members as they
+were.
 
 The layers that color by a field or by a track's own values
 (`scale_row_color()`, `geom_msa_nodepoint()`, the row panel layers and
 `geom_msa_track()`) take one set of scale arguments. `range` names a palette, a
 ramp or the colors themselves, `type = "linear"`, `"log"` or `"threshold"` reads
 the values as numbers, and `type = "identity"` reads each value as the color it
-names. On a bar track and a bar or point panel, `domain_min`, `domain_max`,
-`domain_quantile` and `log` set the value scale a bar's length or a dot's
-position reads:
+names. `labels` names the legend's entries, `unknown` colors a value the
+`domain` leaves out, and `invalid` and `invalid_label` color and name the
+records with no value. A `range` of colors over a `domain`, or a named `range`,
+works as ggplot2's manual scales do: a value it leaves out draws the plain mark
+unless `unknown` gives it a color. On a bar track and a bar or point panel,
+`domain_min`, `domain_max`, `domain_quantile` and `log` set the value scale a
+bar's length or a dot's position reads.
+
+A geom's `fill` (a bar, a rect, a span) or `color` (a point, a text) names the
+field its marks are colored by, as inside ggplot2's `aes()`, and writes the
+mark's `encoding$color`. Where a mark takes one color for all its spans, the
+same argument takes it through `I()`, as ggplot2 reads `I()`:
+`geom_msa_mark(fill = I("#bbbbbb"))`. A track of numbers, text or links colors
+its own values, so its `color` is always one color. A highlight's and a clade's
+`color` is one color too, as `annotate()`'s is:
+
 
 ```r
 msaview(msa = "h5.aln", tree = "h5.nh") +
@@ -227,8 +243,46 @@ msaview(msa = "h5.aln", tree = "h5.nh") +
 
 A layer builds the same props the matching `msaview()` argument does, so the two
 styles mix freely and produce the same viewer. `msa` and `tree` are the viewer
-itself and stay arguments; every other argument has a layer, which
-`test-layer-coverage.R` checks.
+itself and stay arguments; every other argument has a layer, down to the
+members of the parts (`rows`, `labels`, `branches`, `nodes`, `encoding`,
+`residues`), which `test-layer-coverage.R` checks. The parts' display switches,
+such as `labels = list(align = "right")` or `nodes = list(show = FALSE)`, are
+`msaview()` arguments alone.
+
+### Upgrading from 0.4
+
+ggmsaview after 0.4 writes react-msaview 12's spellings, the ones its
+[upgrade tables](https://gmod.org/JBrowseMSA/layers#upgrading-from-11) list.
+Each 0.4 spelling below still works, with a deprecation warning naming its
+replacement.
+
+- `msaview()`: `residue_color` is `residues`; `encodings` is `labels`,
+  `rows$color`, `branches`, `nodes` and `encoding`; `row_transform` is `rows`
+  and `facet`; `draw_tree` and `show_branch_len` are
+  `branches = list(show =, lengths =)`; `tree_order` and `tree_root` are
+  `rows = list(tree = list(order =, root =))`.
+- Records passed to `msaview()`: `kind` is `mark`, `"strip"` is `"rect"` and
+  `"arc"` is `"link"`; a panel's `header` is `name`; `encoding$fill` is
+  `encoding$color`; a features panel's `x = "column"` and `"position"` are
+  `coordinates = "alignment"` and `"sequence"`; `position = "identity"` is
+  `"pile"`; a point panel's `size` is `encoding$size`; a text track's `data` is
+  `values`; a clade's `mark = "highlight"` is `"band"`, and
+  `mark = "collapse"`, `"focus"` and `"rotate"` are `op`; a legend's `labels`
+  and `missingLabel` are `scale$names` and `legend$invalid`.
+- Layers: `geom_msa_track(kind =, text =)` is `mark =` and `values =`;
+  `header =` is `name =`; `geom_msa_features(x =)` is `coordinates =`;
+  `geom_msa_clade(mark = "collapse")` is `op = "collapse"`;
+  `geom_msa_mark(color =)` is `fill = I()`; `missing_label =` is
+  `invalid_label =`; `filter_msa_rows(missing = TRUE)` is `valid = FALSE`;
+  `scale_residue_color(field = "residue")` is `field = "letter"`;
+  `scale_row_color(channel =)` takes `"labels"`, `"rows"`, `"branches"`,
+  `"nodes"` and `"features"`, and `geom_msa_tiplab()` and
+  `geom_msa_featurelab()` print a field.
+
+One change draws differently with no warning: an ordinal scale over a palette
+name gives a value its `domain` leaves out the palette's next color, where 0.4
+left it the plain mark. Give `unknown = ""` for the plain mark.
+
 
 ### Named character vector
 
@@ -258,13 +312,13 @@ seqs <- setNames(
   replicate(15, paste0(sample(c("A","C","G","T"), 300, TRUE), collapse = "")),
   tree$tip.label
 )
-msaview(msa = seqs, tree = tree, residue_color = "nucleotide")
+msaview(msa = seqs, tree = tree, residues = "nucleotide")
 ```
 
 ### Cladogram (no branch lengths)
 
 ```r
-msaview(msa = seqs, tree = tree, show_branch_len = FALSE)
+msaview(msa = seqs, tree = tree, branches = list(lengths = FALSE))
 ```
 
 ### With Biostrings
@@ -279,7 +333,7 @@ dna <- DNAStringSet(c(
   seq3 = "ATGCG--CGATCGATCGATCGATCG",
   seq4 = "ATGCGATCGATCGATCG--ATCG"
 ))
-msaview(msa = dna, residue_color = "nucleotide")
+msaview(msa = dna, residues = "nucleotide")
 
 # AAStringSet
 aa <- AAStringSet(c(
@@ -287,7 +341,7 @@ aa <- AAStringSet(c(
   mouse = "MVLSGEDKSNIKAAWGKIGGHGAEYGAEALERMFASFPTTKTYFPHFDVSH",
   goat  = "MSLTRTERTIILSLWSKISTQADVIGTETLERLFSCYPQAKTYFPHFDLHS"
 ))
-msaview(msa = aa, residue_color = "clustal")
+msaview(msa = aa, residues = "clustal")
 
 # DNAMultipleAlignment
 # Biostrings rejects a MultipleAlignment whose rows differ in length
@@ -339,7 +393,7 @@ domains <- data.frame(
   name        = "PF00001",
   description = "7tm receptor (rhodopsin family)"
 )
-msaview(msa = seqs, gff = domains, residue_color = "clustalx_protein_dynamic")
+msaview(msa = seqs, gff = domains, residues = "clustalx_protein_dynamic")
 ```
 
 ![InterProScan domains rendered over an alignment](https://gmod.org/JBrowseMSA/media/example-domains.svg)
@@ -353,8 +407,9 @@ mark in its own fill and height, in the order they are added:
 - A mark as tall as the row (`band = 1`) covers its cells, over the residue
   colors too, and a letter on it contrasts against the last such span
 - A shorter one (`height = 3`, in pixels) is a bar at the foot of the row
-- With neither, a mark follows `residue_color`'s `field`: as tall as the row
-  under `"feature"`, a bar under `"residue"`
+- With neither, a mark follows the `field` of the cells' fill in `residues`:
+  as tall as the row under `"feature"`, a bar under `"letter"`
+- `position = "pile"` packs a mark's overlapping spans into sub-rows
 - The first `geom_msa_mark()` replaces the default overlay, and
   `msaview(marks = list())` draws no feature over the alignment
 
@@ -365,7 +420,7 @@ calls <- data.frame(
   probability = c(NA, 94, 12)
 )
 msaview(msa = reads, gff = calls, relative_to = "ref") +
-  scale_residue_color("jbrowse_dna", field = "residue") +
+  scale_residue_color("jbrowse_dna", field = "letter") +
   geom_msa_mark(list(type = "modified_base"), fill = "probability",
                 type = "linear", domain_min = 0, domain_max = 100,
                 range = c("#0000ff", "#ff0000"), band = 1,
@@ -426,7 +481,7 @@ residues <- strsplit(gsub("-", "", seqs[["GPCR_human"]]), "")[[1]]
 msaview(
   msa = seqs,
   column_tracks = list(
-    list(id = "kd", name = "Hydropathy (human)", kind = "bar",
+    list(id = "kd", name = "Hydropathy (human)", mark = "bar",
          values = hydropathy[residues] + 4.5,
          encoding = list(y = list(scale = list(domainMax = 9))),
          row = "GPCR_human",
@@ -435,10 +490,10 @@ msaview(
 )
 ```
 
-A bar, strip, text or arc track colors its own values through
+A bar, rect, text or link track colors its own values through
 `encoding = list(color = list(scale =, legend =))`, which `geom_msa_track()`
 writes from the scale arguments: a threshold at 1 draws each codon's dN/dS bar
-blue below 1 and red above, and a `kind = "strip"` track draws a cell per
+blue below 1 and red above, and a `mark = "rect"` track draws a cell per
 column, a heatmap row of a score such as pLDDT:
 
 ```r
@@ -446,21 +501,21 @@ msaview(msa = seqs) +
   geom_msa_track(dnds, name = "dN/dS", row = "GPCR_human", domain_max = 2,
                  type = "threshold", domain = 1,
                  range = c("#2c7fb8", "#d7301f")) +
-  geom_msa_track(plddt, name = "pLDDT", kind = "strip", row = "GPCR_human",
+  geom_msa_track(plddt, name = "pLDDT", mark = "rect", row = "GPCR_human",
                  type = "threshold", domain = c(50, 70, 90),
                  range = c("#ff7d45", "#ffdb13", "#65cbf3", "#0053d6"))
 ```
 
-A `kind = "text"` track takes `data`, one character per column, and its scale
-colors each character, as `range = c("1" = "#dddddd")` does. A
-`kind = "features"` track draws spans as boxes, or as arrows where a span has a
+A `mark = "text"` track takes `values`, a string of one character per column,
+and its scale colors each character, as `range = c("1" = "#dddddd")` does. A
+`mark = "features"` track draws spans as boxes, or as arrows where a span has a
 strand, and `geom_msa_track()` builds one from a data frame:
 
 ```r
 ss <- data.frame(start = c(33, 48, 91), end = c(43, 50, 97),
                  type = c("helix", "strand", "helix"))
 msaview(msa = seqs) +
-  geom_msa_track(ss, name = "Secondary structure", kind = "features",
+  geom_msa_track(ss, name = "Secondary structure", mark = "features",
                  row = "GPCR_human", fill = "type", label = "type")
 ```
 
@@ -485,7 +540,7 @@ seqs <- setNames(
 )
 
 # pass the ggtree plot object directly
-msaview(msa = seqs, tree = p, residue_color = "nucleotide")
+msaview(msa = seqs, tree = p, residues = "nucleotide")
 ```
 
 ### ggtree with annotations
@@ -530,7 +585,7 @@ gap), and `letter` the character. It is `NULL` after a click clears it.
 `start` and `end` columns of the file, and `rows`, the selected row names,
 absent when the block spans every row. It is `NULL` after Escape clears it. A
 re-render that keeps the same alignment keeps the reader's scroll and zoom, so
-changing `residue_color` below restyles the view in place.
+changing `residues` below restyles the view in place.
 
 ```r
 library(shiny)
@@ -544,7 +599,7 @@ ui <- fluidPage(
                 accept = c(".fa", ".fasta", ".stock", ".sto", ".aln")),
       fileInput("tree_file", "Upload tree (optional)",
                 accept = c(".nwk", ".nh", ".newick")),
-      selectInput("residue_color", "Color scheme",
+      selectInput("residues", "Color scheme",
                   choices = c("maeditor", "clustal", "lesk", "cinema",
                               "flower", "nucleotide", "jbrowse_dna",
                               "clustalx_protein_dynamic",
@@ -585,7 +640,7 @@ server <- function(input, output, session) {
     msaview(
       msa = msa_data(),
       tree = tree_data(),
-      residue_color = input$residue_color
+      residues = input$residues
     )
   })
 
@@ -604,7 +659,7 @@ shinyApp(ui, server)
 
 ## Residue colors
 
-`residue_color` takes a scheme name:
+`residues` takes a scheme name:
 
 Protein: `maeditor`, `clustal`, `lesk`, `cinema`, `flower`, `clustalx_protein`,
 `jalview_taylor`, `jalview_zappo`, `jalview_hydrophobicity`, `jalview_buried`,
@@ -619,24 +674,28 @@ A named vector of colors keyed by residue letter colors those letters, in either
 case, and leaves every other letter uncolored:
 
 ```r
-msaview(msa = aa, residue_color = c(K = "#1f77b4", R = "#1f77b4", D = "#d62728"))
+msaview(msa = aa, residues = c(K = "#1f77b4", R = "#1f77b4", D = "#d62728"))
 ```
 
-Either value is the `scale` of the viewer's `residueColor` object, which
-`residue_color` also takes whole as `list(channel =, field =, scale =)`.
-`channel = "color"` colors the letters and leaves the cells plain. With a domain
-overlay drawn, `field = "feature"` (the default) fills each cell a span covers
-with the span's color, and `field = "residue"` keeps the residue colors and
-marks each domain with a bar under its row. `scale_residue_color()` writes the
-same object as a layer, keeping any member it leaves unset:
+Either value is the `scale` of the cells' fill in the viewer's `residues`
+part, which `residues` also takes whole as
+`list(encoding = list(fill = list(field =, scale =), color = list(scale =)),
+letters = list(show =))`. `encoding$color` colors the letters, and with no
+`fill` the cells stay plain. With a domain overlay drawn, the fill's
+`field = "feature"` (the default) fills each cell a span covers with the
+span's color, and `field = "letter"` keeps the residue colors and marks each
+domain with a bar under its row. `letters = list(show = FALSE)` leaves the
+letters out. `scale_residue_color()` writes the same part as a layer, keeping
+any member it leaves unset:
 
 ```r
-msaview(msa = seqs, gff = domains, residue_color = "clustal") +
-  scale_residue_color(field = "residue")
+msaview(msa = seqs, gff = domains, residues = "clustal") +
+  scale_residue_color(field = "letter")
 
 msaview(msa = seqs, gff = domains,
-  residue_color = list(channel = "color", scale = "clustal"))
+  residues = list(encoding = list(color = list(scale = "clustal"))))
 ```
+
 
 ## Development
 

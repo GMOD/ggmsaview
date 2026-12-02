@@ -19,7 +19,7 @@ seqs <- setNames(
 )
 
 # pass the ggtree plot object as the tree - it will be converted automatically
-msaview(msa = seqs, tree = p, residue_color = "nucleotide")
+msaview(msa = seqs, tree = p, residues = "nucleotide")
 
 # ── 2. treeio treedata objects ───────────────────────────────────────
 # treedata objects from treeio (e.g. from read.beast, read.raxml) work directly

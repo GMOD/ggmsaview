@@ -69,9 +69,9 @@ clades <- data.frame(name = paste0("Genome_", 1:6),
 w <- msaview(msa = e("gene-cluster.stock"), gff = e("gene-cluster.gff"),
   col_width = 1) +
   geom_msa_rowdata(clades) +
-  geom_msa_strip("clade", header = "Clade") +
-  geom_msa_features(x = "position", fill = "Name", label = "Name",
-    header = "Genes")
+  geom_msa_strip("clade", name = "Clade") +
+  geom_msa_features(coordinates = "sequence", fill = "Name", label = "Name",
+    name = "Genes")
 )-")
 )
 examples <- lapply(examples, function(x) {
