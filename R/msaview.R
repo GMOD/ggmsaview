@@ -621,19 +621,31 @@ convert_row_transform <- function(transform) {
   ))
 }
 
-# `oneOf` stays an array at length one, and an NA end of `range` is JSON null,
-# an open end
+row_filter_tests <- c("equal", "oneOf", "lt", "lte", "gt", "gte", "range",
+                      "valid")
+
+# jbrowse-components' field predicate, as react-msaview reads it: `oneOf`
+# stays an array at length one, and an NA end of `range` is JSON null, an open
+# end
 convert_row_filter <- function(test, what = "a row filter") {
   test <- as.list(test)
   if (is.null(test$field)) stop(what, " needs a 'field'")
-  if (is.null(test$oneOf) == is.null(test$range)) {
-    stop(what, " on '", test$field, "' needs one of 'values' (oneOf) ",
-         "or 'range'")
+  named <- setdiff(names(test), "field")
+  unknown <- setdiff(named, row_filter_tests)
+  if (length(unknown) > 0) {
+    stop(what, " on '", test$field, "' does not test ",
+         paste(unknown, collapse = ", "), "; it takes ",
+         paste(row_filter_tests, collapse = ", "))
+  }
+  if (length(named) == 0) {
+    stop(what, " on '", test$field, "' needs a test: ",
+         paste(row_filter_tests, collapse = ", "))
   }
   if (!is.null(test$oneOf)) {
     values <- unlist(test$oneOf)
     test$oneOf <- I(if (is.factor(values)) as.character(values) else values)
-  } else {
+  }
+  if (!is.null(test$range)) {
     ends <- vapply(as.list(test$range), function(v) {
       if (is.null(v) || is.na(v)) NA_real_ else as.numeric(v)
     }, numeric(1))

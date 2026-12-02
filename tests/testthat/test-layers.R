@@ -639,6 +639,31 @@ test_that("the row layers add to a row transform msaview() was given", {
                fixed = TRUE)
 })
 
+test_that("a row filter takes the field predicate's tests, missing as valid", {
+  tests <- function(layer) {
+    as.character(props_json(layer$into$rowTransform$append$filter))
+  }
+  expect_equal(tests(filter_msa_rows("year", missing = TRUE)),
+               '[{"field":"year","valid":false}]')
+  expect_equal(tests(filter_msa_rows("year", missing = FALSE)),
+               '[{"field":"year","valid":true}]')
+  expect_equal(
+    tests(filter_msa_rows("host", values = "duck", range = c(2010, NA))),
+    '[{"field":"host","oneOf":["duck"],"range":[2010,null]}]'
+  )
+  w <- msaview(msa = msa, row_transform = list(
+    filter = list(list(field = "year", gte = 2010, lt = 2020))
+  ))
+  expect_match(as.character(props_json(w$x$props$rowTransform$filter)),
+               '[{"field":"year","gte":2010,"lt":2020}]', fixed = TRUE)
+  expect_error(
+    msaview(msa = msa, row_transform = list(
+      filter = list(list(field = "year", above = 2010))
+    )),
+    "does not test above"
+  )
+})
+
 test_that("arrange_msa_rows reads desc(), variables and order", {
   field <- "year"
   keys <- function(layer) layer$into$rowTransform$set$sort
@@ -665,8 +690,7 @@ test_that("the row layers refuse what the viewer would not read", {
   expect_error(arrange_msa_rows("a", "b", order = c("ascending", "x", "y")),
                "one per field")
   expect_error(arrange_msa_rows("a", order = "down"), "'descending'")
-  expect_error(filter_msa_rows("year"), "'range'")
-  expect_error(filter_msa_rows("year", values = 1, range = c(1, 2)), "'range'")
+  expect_error(filter_msa_rows("year"), "needs a test")
   expect_error(filter_msa_rows("year", range = 2010), "c\\(min, max\\)")
   expect_error(msaview(msa = msa, row_transform = list(group = "x")), "facet")
 })

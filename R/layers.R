@@ -1320,10 +1320,12 @@ stat_msa_diff <- function(row) {
 #' Keep the rows whose field passes a test
 #'
 #' Keeps the rows whose \code{\link{geom_msa_rowdata}} field takes one of
-#' \code{values}, or lies in \code{range}, which is dplyr's \code{filter}
-#' over the row table. Each call adds a test, and a row stays when it passes
-#' every one. A row with no value for the field fails. With a tree, the
-#' viewer prunes the tree to the tips it keeps.
+#' \code{values}, lies in \code{range}, or is missing or present as
+#' \code{missing} says, which is dplyr's \code{filter} over the row table.
+#' Each call adds a test, and a row stays when it passes every one, the tests
+#' of one call included. A row with no value for the field fails every test
+#' but \code{missing = TRUE}. With a tree, the viewer prunes the tree to the
+#' tips it keeps.
 #'
 #' A filter keeping no row is not applied, and the viewer's header warns.
 #'
@@ -1332,6 +1334,9 @@ stat_msa_diff <- function(row) {
 #'   matches \code{"2015"}.
 #' @param range The lowest and highest value to keep, inclusive. \code{NA}
 #'   leaves an end open, as \code{c(2010, NA)}.
+#' @param missing \code{TRUE} keeps the rows with no value for the field,
+#'   \code{FALSE} the rows with one. Written as the field predicate's
+#'   \code{valid}.
 #' @return A layer to add to a viewer with \code{+}.
 #'
 #' @examples
@@ -1340,10 +1345,18 @@ stat_msa_diff <- function(row) {
 #'   geom_msa_rowdata(isolates) +
 #'   filter_msa_rows("host", values = c("duck", "goose")) +
 #'   filter_msa_rows("year", range = c(2010, NA))
+#'
+#' msaview(msa = "h5.aln") +
+#'   geom_msa_rowdata(isolates) +
+#'   filter_msa_rows("year", missing = TRUE)
 #' }
 #' @export
-filter_msa_rows <- function(field, values = NULL, range = NULL) {
-  test <- drop_null(list(field = field, oneOf = values, range = range))
+filter_msa_rows <- function(field, values = NULL, range = NULL,
+                            missing = NULL) {
+  test <- drop_null(list(
+    field = field, oneOf = values, range = range,
+    valid = if (!is.null(missing)) !isTRUE(missing)
+  ))
   msa_layer(into = list(rowTransform = list(
     append = list(filter = list(convert_row_filter(test)))
   )))
