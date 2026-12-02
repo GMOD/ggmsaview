@@ -9,7 +9,7 @@ geom_msa_bar(
   x,
   fill = NULL,
   width = NULL,
-  header = NULL,
+  name = NULL,
   domain_min = NULL,
   domain_max = NULL,
   domain_quantile = NULL,
@@ -21,6 +21,10 @@ geom_msa_bar(
   domain_mid = NULL,
   reverse = NULL,
   labels = NULL,
+  unknown = NULL,
+  invalid = NULL,
+  invalid_label = NULL,
+  header = NULL,
   missing_label = NULL
 )
 
@@ -29,7 +33,7 @@ geom_msa_point(
   color = NULL,
   size = NULL,
   width = NULL,
-  header = NULL,
+  name = NULL,
   domain_min = NULL,
   domain_max = NULL,
   domain_quantile = NULL,
@@ -41,6 +45,10 @@ geom_msa_point(
   domain_mid = NULL,
   reverse = NULL,
   labels = NULL,
+  unknown = NULL,
+  invalid = NULL,
+  invalid_label = NULL,
+  header = NULL,
   missing_label = NULL
 )
 }
@@ -51,7 +59,7 @@ geom_msa_point(
 
 \item{width}{The panel's width in pixels. Default: 80.}
 
-\item{header}{The axis title drawn above the panel. Default: \code{x}.}
+\item{name}{The axis title drawn above the panel. Default: \code{x}.}
 
 \item{domain_min, domain_max}{The ends of the value scale. Unset, they
 follow the field's values.}
@@ -78,12 +86,24 @@ ramp such as \code{"redblue"}.}
 \item{reverse}{\code{TRUE} turns the ramp round.}
 
 \item{labels}{The legend's name for each \code{domain} value of an ordinal
-or identity scale, or for each interval of a threshold scale, in order.}
+or identity scale, or for each interval of a threshold scale, in order:
+the scale's \code{names}.}
 
-\item{missing_label}{The legend's name for the grey a record with no value,
-or one that is no number, draws in.}
+\item{unknown}{The color of a value an ordinal \code{domain} leaves out,
+\code{""} for the plain mark.}
 
-\item{size}{A dot's diameter in pixels, at most the row height. Default: 6.}
+\item{invalid}{The color of a record with no value, or a value that is no
+number on a ramp. Default: grey.}
+
+\item{invalid_label}{The legend's name for the records \code{invalid}
+colors.}
+
+\item{header}{Deprecated: the 11.x name of \code{name}.}
+
+\item{missing_label}{Deprecated: the 11.x name of \code{invalid_label}.}
+
+\item{size}{A dot's diameter in pixels, at most the row height, written to
+\code{encoding$size}. Default: 6.}
 }
 \value{
 A layer to add to a viewer with \code{+}.
@@ -93,7 +113,7 @@ Draws a numeric \code{\link{geom_msa_rowdata}} field in a panel between the
 tree and the alignment, a bar per row from 0 to its value, or a dot at its
 value, which is ggtree's \code{geom_facet} with \code{geom_col} or
 \code{geom_point}. The value runs along the panel's width, and an axis
-above the panel, titled by \code{header}, labels it. A row with no number in
+above the panel, titled by \code{name}, labels it. A row with no number in
 the field draws no mark.
 }
 \details{
@@ -105,11 +125,12 @@ orders of magnitude, reads only the positive ones, and draws each bar from
 the scale's low end.
 
 \code{fill} on a bar panel, or \code{color} on a point panel, names a field
-each mark is colored by: the same field, or another, such as a host. Its
-scale takes the arguments \code{\link{scale_row_color}} takes, apart from
-the ends, which set the value scale here, so a color ramp follows the
-field's values. Panels and encodings declaring the same scale and title list
-one legend. Without a color field the marks draw grey.
+each mark is colored by, as inside ggplot2's \code{aes()}: the same field,
+or another, such as a host. Both write the panel's \code{encoding$color}.
+Its scale takes the arguments \code{\link{scale_row_color}} takes, apart
+from the ends, which set the value scale here, so a color ramp follows the
+field's values. Panels and encodings declaring the same scale and title
+list one legend. Without a color field the marks draw grey.
 }
 \examples{
 \dontrun{
@@ -120,7 +141,7 @@ isolates <- data.frame(label = c("A", "B", "C"),
 msaview(msa = "cov.aln", tree = "cov.nh") +
   geom_msa_rowdata(isolates) +
   geom_msa_bar("genome", fill = "host", range = "dark2",
-               header = "genome (bp)") +
+               name = "genome (bp)") +
   geom_msa_point("year", size = 5)
 }
 }

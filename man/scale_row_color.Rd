@@ -2,11 +2,11 @@
 % Please edit documentation in R/layers.R
 \name{scale_row_color}
 \alias{scale_row_color}
-\title{Color a mark by a field of the row or feature table}
+\title{Color a part by a field of the row or feature table}
 \usage{
 scale_row_color(
   field,
-  channel = "tipLabel",
+  channel = "labels",
   range = NULL,
   domain = NULL,
   title = NULL,
@@ -17,20 +17,26 @@ scale_row_color(
   domain_quantile = NULL,
   reverse = NULL,
   labels = NULL,
+  unknown = NULL,
+  invalid = NULL,
+  invalid_label = NULL,
   missing_label = NULL
 )
 }
 \arguments{
 \item{field}{The field to read.}
 
-\item{channel}{\code{"tipLabel"} (default), \code{"rowTint"},
-\code{"branch"}, \code{"rowLabel"}, \code{"nodePoint"},
-\code{"featureFill"} or \code{"featureLabel"}.}
+\item{channel}{The part to color: \code{"labels"} (default),
+\code{"rows"}, \code{"branches"}, \code{"nodes"} or \code{"features"}.
+The 11.x channel names \code{"tipLabel"}, \code{"rowTint"},
+\code{"branch"}, \code{"nodePoint"} and \code{"featureFill"} warn and
+read as these, and \code{"rowLabel"} and \code{"featureLabel"} as
+\code{\link{geom_msa_tiplab}} and \code{\link{geom_msa_featurelab}}.}
 
 \item{range}{A palette name, or a vector of colors. A named vector, such as
 \code{c(H5 = "#e41a1c")}, colors the values it names, its names read as
-\code{domain}. The palettes of an ordinal scale are \code{"ggplot"},
-\code{"set1"}, \code{"dark2"}, \code{"okabeito"} and \code{"tableau"};
+\code{domain}. The palettes of an ordinal scale are \code{"hue"},
+\code{"set1"}, \code{"dark2"}, \code{"okabeito"} and \code{"tableau10"};
 the ramps of the others are \code{"viridis"} (the default),
 \code{"magma"}, \code{"inferno"}, \code{"cividis"}, \code{"reds"},
 \code{"blues"}, \code{"redblue"} and \code{"purpleorange"}. Two or more
@@ -56,43 +62,50 @@ ramp such as \code{"redblue"}.}
 \item{reverse}{\code{TRUE} turns the ramp round.}
 
 \item{labels}{The legend's name for each \code{domain} value of an ordinal
-or identity scale, or for each interval of a threshold scale, in order.}
+or identity scale, or for each interval of a threshold scale, in order:
+the scale's \code{names}.}
 
-\item{missing_label}{The legend's name for the grey a record with no value,
-or one that is no number, draws in.}
+\item{unknown}{The color of a value an ordinal \code{domain} leaves out,
+\code{""} for the plain mark.}
+
+\item{invalid}{The color of a record with no value, or a value that is no
+number on a ramp. Default: grey.}
+
+\item{invalid_label}{The legend's name for the records \code{invalid}
+colors.}
+
+\item{missing_label}{Deprecated: the 11.x name of \code{invalid_label}.}
 }
 \value{
 A layer to add to a viewer with \code{+}.
 }
 \description{
-Colors one of the marks the viewer always draws by a field of a table.
-\code{"tipLabel"} colors each tip label in the tree, \code{"rowTint"}
-washes the row across the tree gutter and the alignment, and
-\code{"branch"} colors a tree edge whose tips all share one value, which is
-ggtree's \code{groupClade} with the group read from the table, and
-\code{"rowLabel"} names the field each tip label prints, which is ggtree's
-\code{geom_tiplab(aes(label = ))}; all four read
-\code{\link{geom_msa_rowdata}}'s table, and a row with no value in the
-\code{rowLabel} field prints its row name. \code{"nodePoint"} fills the
-bubble on each internal node of the tree from its field \code{support},
-the label a Newick file writes after a node's closing paren, which is
-ggtree's \code{geom_nodepoint(aes(color = support))}; a node with no label
-keeps the plain bubble. \code{"featureFill"} colors
-each span of the annotation overlay and \code{"featureLabel"} names the
-field drawn inside a span, both from the features the GFF carries, where a
-field is an annotation property (\code{accession}, \code{name},
-\code{featureType}) or a GFF attribute such as \code{Name} or
-\code{gene}. A feature carrying a GFF \code{color=} attribute keeps that
-color.
+Colors one of the parts the viewer always draws by a field of a table.
+\code{"labels"} colors each tip label in the tree, \code{"rows"} washes
+the row across the tree gutter and the alignment, and \code{"branches"}
+colors a tree edge whose tips all share one value, which is ggtree's
+\code{groupClade} with the group read from the table; all three read
+\code{\link{geom_msa_rowdata}}'s table. \code{"nodes"} fills the bubble
+on each internal node of the tree from its field \code{support}, the label
+a Newick file writes after a node's closing paren, which is ggtree's
+\code{geom_nodepoint(aes(color = support))}; a node with no label keeps
+the plain bubble. \code{"features"} colors each span of every feature mark,
+features panel and features track that names no color of its own, from
+the features the GFF carries, where a field is an annotation property
+(\code{accession}, \code{name}, \code{featureType}) or a GFF attribute
+such as \code{Name} or \code{gene}. A feature carrying a GFF
+\code{color=} attribute keeps that color. Each writes the part's
+\code{encoding$color} (\code{rows$color} for the rows), and a later layer
+replaces an earlier one's.
 }
 \details{
 \code{range} is a palette name, written to the scale's \code{scheme}, or a
 vector of colors, written to its \code{range}. \code{domain} lists values
-in legend order, each taking the \code{range} color at its index. A vector
-of colors colors as many values as it holds, so a value a \code{domain} and
-\code{range} of one length leave out keeps the plain mark. Records
-declaring the same scale and \code{title} share one scale and one legend.
-\code{"featureLabel"} and \code{"rowLabel"} read only \code{field}.
+in legend order, each taking the \code{range} color at its index. A value
+a \code{domain} and \code{range} of colors leave out keeps the plain mark,
+as in ggplot2's manual scales, unless \code{unknown} names a color for it;
+over a palette name it takes the palette's next color. Records declaring
+the same scale and \code{title} share one scale and one legend.
 
 \code{type = "linear"} or \code{"log"} reads each value as a number and
 colors it from a ramp between \code{domain_min} and \code{domain_max}, and
@@ -113,7 +126,7 @@ The viewer reports a contradiction among these, such as a
 msaview(msa = "h5.aln", tree = "h5.nh") +
   geom_msa_rowdata(lineages) +
   scale_row_color("clade", range = "set1") +
-  scale_row_color("clade", channel = "rowTint",
+  scale_row_color("clade", channel = "rows",
                   range = c("2.3.4.4b" = "#e41a1c"))
 
 msaview(msa = "h5.aln", tree = "h5.nh") +
@@ -122,24 +135,24 @@ msaview(msa = "h5.aln", tree = "h5.nh") +
                   domain_min = 2000, domain_max = 2024)
 
 msaview(msa = "genes.aln", gff = "genes.gff") +
-  scale_row_color("gene", channel = "featureFill", range = "set1") +
-  scale_row_color("Name", channel = "featureLabel")
+  scale_row_color("gene", channel = "features", range = "set1") +
+  geom_msa_featurelab("Name")
 
 msaview(msa = "model.aln", gff = "plddt.gff") +
-  scale_row_color("plddt", channel = "featureFill", type = "threshold",
+  scale_row_color("plddt", channel = "features", type = "threshold",
                   domain = c(50, 70, 90),
                   range = c("#ff7d45", "#ffdb13", "#65cbf3", "#0053d6"),
                   labels = c("Very low", "Low", "Confident", "Very high"))
 
 msaview(msa = "h5.aln", tree = "h5.nh") +
   geom_msa_rowdata(lineages) +
-  scale_row_color("strain", channel = "rowLabel") +
-  scale_row_color("support", channel = "nodePoint", type = "threshold",
+  geom_msa_tiplab("strain") +
+  scale_row_color("support", channel = "nodes", type = "threshold",
                   domain = c(70, 95),
                   range = c("#d7191c", "#fdae61", "#1a9641"))
 
 msaview(msa = "brca1.aln", gff = "clinvar.gff") +
-  scale_row_color("color", channel = "featureFill", type = "identity",
+  scale_row_color("color", channel = "features", type = "identity",
                   domain = c("#d7191c", "#2c7bb6"),
                   labels = c("pathogenic", "benign"), title = "ClinVar")
 }

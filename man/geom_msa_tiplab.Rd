@@ -16,10 +16,9 @@ A layer to add to a viewer with \code{+}.
 Prints the \code{\link{geom_msa_rowdata}} field \code{field} as each tip's
 label in the tree, so a tree keyed by accession shows strain names. A row
 with no value in the field prints its row name. This is ggtree's
-\code{geom_tiplab(aes(label = field))}, and
-\code{\link{scale_row_color}(field, channel = "rowLabel")}. The tree area
-fits the labels it prints, and \code{\link{msaview_plot}} names the rows
-with them.
+\code{geom_tiplab(aes(label = field))}, written to the viewer's
+\code{labels$encoding$text}. The tree area fits the labels it prints, and
+\code{\link{msaview_plot}} names the rows with them.
 }
 \examples{
 \dontrun{

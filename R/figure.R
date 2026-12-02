@@ -58,7 +58,10 @@ as_frame <- function(x) {
 #'   `features`, each mark and each features panel hold `shapes`, one polygon per span
 #'   (an arrow where the feature has a strand) in pixels across and rows down,
 #'   with the `key` its fill scale reads; the `labels` that fit; and the
-#'   legend `title`. A bar or point panel holds `marks`, each row's mark in
+#'   legend `title`. Each row panel names its `mark` (`"rect"`, `"features"`,
+#'   `"bar"`, `"point"` or `"text"`), the `header` drawn above it and its
+#'   pixel `width`. A rect panel holds `cells`, one per row it colors. A bar
+#'   or point panel holds `marks`, each row's mark in
 #'   the panel's pixels from `base` to `x`, a text panel `texts`, the text
 #'   each row prints, and both the `key` and `color` of each mark a color
 #'   field reads. A panel with an axis, a bar, a point or a features panel
@@ -66,15 +69,17 @@ as_frame <- function(x) {
 #'   and their `label`s. `rows` holds each row's `name` and the `label` its
 #'   tip prints.
 #'
-#'   Each track is a list with its `id`, `name`, `kind`, pixel `height`,
+#'   Each track is a list with its `id`, `name`, `kind`, the draw routine the
+#'   viewer gives it (a data track's `mark`, or `"logo"`, `"reference"` or
+#'   `"highlights"`), pixel `height`,
 #'   whether the viewer shows it (`on`), and its content: `bars` for a bar,
 #'   each a `value` from 0 to 1 of the track height, `letters` for a logo,
-#'   `arcs` for an arc, `cells` for a strip or a text track, and `shapes`,
+#'   `arcs` for a link, `cells` for a rect or a text track, and `shapes`,
 #'   `labels` and `title` for a features track, its shapes in pixels down
 #'   from the track's top. A bar, cell or arc a scale over the track's own
 #'   values colors carries the value it read as `key`, which the legend the
 #'   track's `title` names lists. The tree's `nodes` are the internal nodes
-#'   the `nodePoint` channel colors, keyed by their support.
+#'   the `nodes` part colors, keyed by their support.
 #'
 #'   Each legend is a list with its `title`, a `note` the viewer prints under
 #'   it, its swatches as the parallel vectors `value`, `label` and `color`,
@@ -171,14 +176,14 @@ parse_mark <- function(m) {
 
 parse_row_panel <- function(p) {
   c(
-    list(kind = p$kind, header = p$header, width = p$width, title = p$title,
+    list(mark = p$mark, header = p$header, width = p$width, title = p$title,
          size = p$size, padding = p$padding, cells = as_frame(p$cells),
          marks = as_frame(p$marks), texts = as_frame(p$texts),
          axis = if (!is.null(p$axis)) list(
            at = vapply(p$axis$at, as.numeric, numeric(1)),
            label = strings(p$axis$label)
          )),
-    if (identical(p$kind, "features")) parse_spans(p)
+    if (identical(p$mark, "features")) parse_spans(p)
   )
 }
 
@@ -304,7 +309,7 @@ reference_matches <- function(layout, letters) {
 #' and a text panel as `geom_text()`, each over an axis at the panel's top
 #' with the ticks and labels the viewer's header band draws. A features panel
 #' over positions draws its position axis the same way. The tip labels print
-#' the field a `rowLabel` encoding names.
+#' the field `labels$encoding$text` names.
 #'
 #' @param x A viewer from [msaview()], or its [msaview_layout()].
 #' @param letters Draw each residue's letter. By default, when the alignment
@@ -581,7 +586,7 @@ tint_layer <- function(layout) {
                     ymax = -rows + 0.5, fill = layout$rows$tint[rows])
 }
 
-# the tip labels, the row names or the rowLabel channel's field,
+# the tip labels, the row names or the field `labels.encoding.text` names,
 # right-aligned against the panels beside them, each in the color the tipLabel
 # channel gives it, over its row's tint
 labels_plot <- function(layout) {
@@ -837,11 +842,11 @@ row_panel_plot <- function(panel, layout, letter_size) {
 value_marks <- function(panel, layout, letter_size) {
   marks <- panel$marks %||% panel$texts
   if (is.null(marks)) return(list())
-  aesthetic <- if (panel$kind == "bar") "fill" else "colour"
+  aesthetic <- if (panel$mark == "bar") "fill" else "colour"
   m <- keyed_marks(marks, panel$title, layout, aesthetic)
   own <- m$own
   own$color[is.na(own$color)] <- "#000000de"
-  geom <- switch(panel$kind,
+  geom <- switch(panel$mark,
     bar = list(
       fn = ggplot2::geom_rect,
       aes = ggplot2::aes(xmin = pmin(.data$base, .data$x),
@@ -1006,7 +1011,7 @@ highlight_labels <- function(labelled) {
 clade_layers <- function(layout, m) {
   cl <- layout$clades
   if (is.null(cl)) return(list())
-  cl <- cl[cl$mark == "highlight", ]
+  cl <- cl[cl$mark == "band", ]
   if (nrow(cl) == 0) return(list())
   list(ggplot2::geom_rect(
     data = cl,
@@ -1027,7 +1032,7 @@ tree_plot <- function(layout) {
     ggplot2::theme(axis.text = ggplot2::element_blank())
   cl <- layout$clades
   if (!is.null(cl)) {
-    marked <- cl[cl$mark == "highlight", ]
+    marked <- cl[cl$mark == "band", ]
     if (nrow(marked) > 0) {
       p <- p + ggplot2::annotate(
         "rect", xmin = -Inf, xmax = Inf,
@@ -1067,7 +1072,7 @@ tree_plot <- function(layout) {
   p + ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0.02, 0.02)))
 }
 
-# the bubble on each internal node the nodePoint channel colors, filled by
+# the bubble on each internal node the `nodes` part colors, filled by
 # its support through the channel's scale, ggtree's geom_nodepoint
 node_points <- function(tree, layout) {
   nodes <- tree$nodes
@@ -1089,9 +1094,9 @@ track_plot <- function(track, layout, letter_size = 2.5) {
   m <- layout$num_columns
   p <- switch(track$kind,
     bar = bar_track(track, layout),
-    strip = strip_track(track, layout),
+    rect = rect_track(track, layout),
     logo = logo_track(track),
-    arc = arc_track(track, layout),
+    link = link_track(track, layout),
     text = text_track(track, layout, letter_size),
     reference = text_track(track, layout, letter_size),
     highlights = highlight_track(track),
@@ -1133,7 +1138,7 @@ bar_track <- function(track, layout) {
 }
 
 # a cell per column the full track height, a heatmap row of the track's values
-strip_track <- function(track, layout) {
+rect_track <- function(track, layout) {
   p <- ggplot2::ggplot() +
     ggplot2::scale_y_continuous(limits = c(0, 1), expand = c(0, 0))
   if (is.null(track$cells)) return(p)
@@ -1213,7 +1218,7 @@ feature_track <- function(track, layout) {
 
 # an arc's apex grows with the square root of its span, as the viewer's does;
 # an arc a scale over the values colors maps its key through that scale
-arc_track <- function(track, layout) {
+link_track <- function(track, layout) {
   a <- track$arcs
   p <- ggplot2::ggplot() +
     ggplot2::scale_y_continuous(limits = c(0, 1), expand = c(0, 0))

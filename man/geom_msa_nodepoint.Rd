@@ -16,6 +16,9 @@ geom_msa_nodepoint(
   domain_quantile = NULL,
   reverse = NULL,
   labels = NULL,
+  unknown = NULL,
+  invalid = NULL,
+  invalid_label = NULL,
   missing_label = NULL
 )
 }
@@ -24,8 +27,8 @@ geom_msa_nodepoint(
 
 \item{range}{A palette name, or a vector of colors. A named vector, such as
 \code{c(H5 = "#e41a1c")}, colors the values it names, its names read as
-\code{domain}. The palettes of an ordinal scale are \code{"ggplot"},
-\code{"set1"}, \code{"dark2"}, \code{"okabeito"} and \code{"tableau"};
+\code{domain}. The palettes of an ordinal scale are \code{"hue"},
+\code{"set1"}, \code{"dark2"}, \code{"okabeito"} and \code{"tableau10"};
 the ramps of the others are \code{"viridis"} (the default),
 \code{"magma"}, \code{"inferno"}, \code{"cividis"}, \code{"reds"},
 \code{"blues"}, \code{"redblue"} and \code{"purpleorange"}. Two or more
@@ -51,10 +54,19 @@ ramp such as \code{"redblue"}.}
 \item{reverse}{\code{TRUE} turns the ramp round.}
 
 \item{labels}{The legend's name for each \code{domain} value of an ordinal
-or identity scale, or for each interval of a threshold scale, in order.}
+or identity scale, or for each interval of a threshold scale, in order:
+the scale's \code{names}.}
 
-\item{missing_label}{The legend's name for the grey a record with no value,
-or one that is no number, draws in.}
+\item{unknown}{The color of a value an ordinal \code{domain} leaves out,
+\code{""} for the plain mark.}
+
+\item{invalid}{The color of a record with no value, or a value that is no
+number on a ramp. Default: grey.}
+
+\item{invalid_label}{The legend's name for the records \code{invalid}
+colors.}
+
+\item{missing_label}{Deprecated: the 11.x name of \code{invalid_label}.}
 }
 \value{
 A layer to add to a viewer with \code{+}.
@@ -64,11 +76,12 @@ Fills the bubble on each internal node of the tree from the node's support
 value, the label a Newick file writes after its closing paren: \code{95}
 and \code{80} in \code{((A,B)95,(C,D)80);}. This is ggtree's
 \code{geom_nodepoint(aes(color = support))}, and
-\code{\link{scale_row_color}(channel = "nodePoint")} with the field
-\code{support}. The viewer reads each label as a string, so a threshold
-scale bands bootstrap percentages and an ordinal scale colors named clades.
-A node with no label keeps the plain bubble. \code{\link{msaview_plot}}
-draws a point on each node the scale colors.
+\code{\link{scale_row_color}(channel = "nodes")} with the field
+\code{support}, written to the viewer's \code{nodes$encoding$color}. The
+viewer reads each label as a string, so a threshold scale bands bootstrap
+percentages and an ordinal scale colors named clades. A node with no label
+keeps the plain bubble. \code{\link{msaview_plot}} draws a point on each
+node the scale colors.
 }
 \examples{
 \dontrun{

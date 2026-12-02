@@ -47,8 +47,8 @@
 #' @param msa_url,tree_url,gff_url An http(s) URL the viewer fetches the
 #'   alignment, the tree or the GFF from, the same as passing the URL as
 #'   \code{msa}, \code{tree} or \code{gff}.
-#' @param residue_color How the residues take their colors, the viewer's
-#'   \code{residueColor}. A scheme name colors every residue through that
+#' @param residues How the residues take their colors, the viewer's
+#'   \code{residues}. A scheme name colors every residue through that
 #'   scheme: \code{"maeditor"} (default), \code{"clustal"}, \code{"lesk"},
 #'   \code{"cinema"}, \code{"flower"}, \code{"clustalx_protein"},
 #'   \code{"jalview_taylor"}, \code{"jalview_zappo"},
@@ -61,61 +61,55 @@
 #'   colors keyed by residue letter, such as
 #'   \code{c(K = "#1f77b4", R = "#1f77b4")}, colors the letters it names in
 #'   either case and leaves every other letter uncolored. Either is the
-#'   \code{scale} of the full object,
-#'   \code{list(channel =, field =, scale =)}: \code{channel} \code{"fill"}
-#'   (default) colors each cell and \code{"color"} the letters, which lets a
-#'   domain overlay mark each span with a bar under its row, and \code{field}
-#'   \code{"feature"} (default) lets a domain overlay fill the cells its spans
-#'   cover while \code{"residue"} keeps the residue colors under it.
-#'   \code{\link{scale_residue_color}} writes the same object as a layer.
+#'   \code{scale} of the cells' fill, in the whole part
+#'   \code{list(encoding = list(fill = list(field =, scale =),
+#'   color = list(scale =)), letters = list(show =))}: \code{fill} colors
+#'   each cell and \code{color} each letter. A \code{fill} with
+#'   \code{field = "feature"} (the default) takes the color of the feature
+#'   mark covering a cell while one draws, and \code{field = "letter"} keeps
+#'   the residue colors under the marks. \code{letters = list(show = FALSE)}
+#'   leaves the letters out. \code{\link{scale_residue_color}} writes the
+#'   same part as a layer.
 #' @param marks The feature marks drawn over the alignment's cells, in drawing
 #'   order, each over the features of \code{gff} its \code{filter} keeps. A
-#'   list of marks, each a list with \code{kind = "features"}, and optionally
-#'   \code{filter}, a list of tests each \code{list(field =, oneOf =)} or
-#'   \code{list(field =, range = c(min, max))} with \code{NA} for an open end,
-#'   which a feature passes when it passes every one; \code{encoding},
-#'   \code{list(fill = list(field =, scale =, legend =), text = list(field =))}
-#'   as a features panel takes it, or \code{fill = list(value =)} for one
-#'   color; and \code{height}, pixels, or \code{list(band =)}, a fraction of
-#'   the row height. A mark as tall as the row covers its cells, and a shorter
-#'   one is a bar at the foot of the row. \code{NULL} (the default) draws one
-#'   mark over every feature, the domain overlay, and \code{list()} draws none.
-#'   \code{\link{geom_msa_mark}} adds one mark as a layer.
+#'   list of marks, each a list with \code{mark = "features"}, and optionally
+#'   \code{filter}, a list of field predicates as
+#'   \code{\link{filter_msa_rows}} writes them, which a feature passes when it
+#'   passes every one; \code{encoding},
+#'   \code{list(color = list(field =, scale =, legend =), text = list(field =))}
+#'   as a features panel takes it, or \code{color = list(value =)} for one
+#'   color; \code{height}, pixels, or \code{list(band =)}, a fraction of
+#'   the row height; and \code{position}, \code{"overlap"} (the default) or
+#'   \code{"pile"}, which packs overlapping spans into sub-rows. A mark as tall
+#'   as the row covers its cells, and a shorter one is a bar at the foot of
+#'   the row. \code{NULL} (the default) draws one mark over every feature, the
+#'   domain overlay, and \code{list()} draws none. \code{\link{geom_msa_mark}}
+#'   adds one mark as a layer.
 #' @param column_tracks Tracks supplied as data, drawn above the alignment
 #'   beside the computed conservation tracks. A list of tracks, each a list
-#'   with \code{id}, \code{name}, \code{kind} (\code{"bar"}, \code{"strip"},
-#'   \code{"text"}, \code{"arc"} or \code{"features"}), and then
+#'   with \code{id}, \code{name}, \code{mark} (\code{"bar"}, \code{"rect"},
+#'   \code{"text"}, \code{"link"} or \code{"features"}), and then
 #'   \code{values} (a numeric vector, one per column, drawn as bars or as a
-#'   strip of cells), \code{data} (a string, one character per column), or
-#'   \code{arcs} (pairs of positions joined by a curve, given as a data frame
-#'   with \code{start} and \code{end} columns and an optional \code{color}
-#'   and \code{value}, or a list of such lists), or for
-#'   \code{kind = "features"} \code{features} (spans, as a data frame with
+#'   row of cells, or for a text track a string, one character per column),
+#'   or \code{arcs} (pairs of positions a link joins by a curve, given as a
+#'   data frame with \code{start} and \code{end} columns and an optional
+#'   \code{color} and \code{value}, or a list of such lists), or for
+#'   \code{mark = "features"} \code{features} (spans, as a data frame with
 #'   \code{start} and \code{end} and optionally \code{strand},
 #'   \code{color} and other fields, or a list of such lists), drawn as boxes
 #'   or strand arrows through
-#'   \code{encoding = list(fill = list(field =, scale =, legend =),
-#'   text = list(field =))} and \code{position} (\code{"identity"} or
-#'   \code{"strandpile"}). A bar, strip, text or arc track colors its own
+#'   \code{encoding = list(color = list(field =, scale =, legend =),
+#'   text = list(field =))} and \code{position} (\code{"pile"} or
+#'   \code{"strandpile"}). A bar, rect, text or link track colors its own
 #'   values through \code{encoding = list(color = list(scale =, legend =))},
-#'   the color object of \code{encodings} with no \code{field}, or draws in
-#'   one color as \code{encoding = list(color = list(value =))}. A bar's
+#'   a color object with no \code{field}, or draws in one color as
+#'   \code{encoding = list(color = list(value =))}. A bar's
 #'   height reads its value through
 #'   \code{encoding = list(y = list(scale = list(type =, domainMin =,
 #'   domainMax =, domainQuantile =)))}, \code{type} \code{"linear"} (from 0
 #'   to 1 by default) or \code{"log"}. Give \code{row} to index the residues
 #'   of that row instead of alignment columns. \code{color} is shorthand for
-#'   \code{encoding$color$value}, or on a features track the fill of a span
-#'   no scale colors, and \code{height} sets the pixel height.
-#' @param show_branch_len Logical. If \code{TRUE}, draw branch lengths
-#'   (phylogram). If \code{FALSE}, draw a cladogram.
-#' @param tree_order The order each node's children draw in, top to bottom:
-#'   \code{"branchLength"} (the default, shortest branch first),
-#'   \code{"input"} (as the tree file gives them), \code{"ladderize"}
-#'   (fewest tips first) or \code{"ladderizeReverse"} (most tips first).
-#' @param tree_root Where to root the tree: \code{"midpoint"}, halfway along
-#'   the longest path between two tips, or a character vector of outgroup tip
-#'   names, rooting on the branch above their common ancestor.
+#'   \code{encoding$color$value}, and \code{height} sets the pixel height.
 #' @param highlights A list of labeled highlights, each a list with 1-based
 #'   inclusive coordinates: \code{list(start, end)} for alignment columns,
 #'   \code{list(row, start, end)} for residues of the named row, or
@@ -128,11 +122,11 @@
 #' @param clades Clades of the tree to mark, each a list with \code{mrca} (tip
 #'   names whose most recent common ancestor is the clade) or \code{range}
 #'   (the first and last tip of a run, in display order), \code{tips} (the
-#'   number of tips the clade covers), \code{mark} (\code{"highlight"},
-#'   \code{"bracket"}, \code{"collapse"}, \code{"focus"} or
-#'   \code{"rotate"}), and an
-#'   optional \code{color} and \code{label}. A clade that resolves to a
-#'   different number of tips is dropped.
+#'   number of tips the clade covers), \code{mark} (\code{"band"} or
+#'   \code{"bracket"}), \code{op} (\code{"collapse"}, \code{"focus"} or
+#'   \code{"rotate"}, which need \code{mrca}), and an optional \code{color}
+#'   and \code{label}. A clade with neither \code{mark} nor \code{op} draws a
+#'   band. A clade that resolves to a different number of tips is dropped.
 #' @param residue_mappings Which residue of which structure each residue of a
 #'   row is, for a viewer showing a structure beside the alignment. A list of
 #'   mappings, each a list with \code{row}, \code{structure} (a list with
@@ -144,55 +138,73 @@
 #'   \code{label} (or \code{row}) column naming the row and one column per
 #'   field, the shape a ggtree \code{tibble(label = , trait = )} already has. A
 #'   named list of fields per row works too.
-#' @param encodings What the viewer's own marks read from a table, as a list of
-#'   lists with \code{channel} (\code{"tipLabel"} colors each tip label,
-#'   \code{"rowTint"} washes the row across the tree gutter and the alignment,
-#'   \code{"branch"} colors a tree edge whose tips all share one value, and
-#'   \code{"rowLabel"} names the field each tip label prints, each from
-#'   \code{row_data}; \code{"nodePoint"} fills the bubble on each internal
-#'   node from its field \code{support}, the Newick label after the node's
-#'   closing paren; \code{"featureFill"} colors each span of the
-#'   annotation overlay and \code{"featureLabel"} names the field drawn inside
-#'   a span, both from the features \code{gff} carries), \code{field}, and,
-#'   for a color channel, \code{scale = list(domain =, range =, scheme =)}
-#'   (\code{domain} lists values in legend order, each taking the
-#'   \code{range} color at its index; \code{scheme} is a palette name such
-#'   as \code{"set1"}) and \code{legend = list(title =)}. A scale also takes
-#'   \code{type} (\code{"ordinal"}, \code{"linear"}, \code{"log"},
-#'   \code{"threshold"} or \code{"identity"}), \code{domainMin}, \code{domainMax},
-#'   \code{domainMid}, \code{domainQuantile} and \code{reverse}, and a
-#'   legend \code{labels} and \code{missingLabel}, as the arguments of
-#'   \code{\link{scale_row_color}} describe them.
+#' @param labels The tip labels, as
+#'   \code{list(show =, align =, encoding = list(color =, text =))}:
+#'   \code{show = FALSE} leaves them out, \code{align} is \code{"left"} or
+#'   \code{"right"}, \code{encoding$color} is a color object over a
+#'   \code{row_data} field, and \code{encoding$text = list(field =)} names the
+#'   field each label prints. A color object is
+#'   \code{list(field =, scale =, legend =)}, or \code{list(value =)} for one
+#'   color: \code{scale = list(type =, domain =, range =, scheme =,
+#'   domainMin =, domainMax =, domainMid =, domainQuantile =, reverse =,
+#'   names =, unknown =, invalid =)} and \code{legend = list(title =,
+#'   invalid =)}, as the arguments of \code{\link{scale_row_color}} describe
+#'   them. \code{\link{scale_row_color}} and \code{\link{geom_msa_tiplab}}
+#'   write it as layers.
+#' @param branches The tree's edges, as
+#'   \code{list(show =, lengths =, encoding = list(color =))}:
+#'   \code{show = FALSE} leaves the tree out and keeps a gutter for the row
+#'   labels, \code{lengths = FALSE} draws a cladogram, and
+#'   \code{encoding$color} colors an edge whose tips all share one value of a
+#'   \code{row_data} field.
+#' @param nodes The bubbles on the tree's internal nodes, as
+#'   \code{list(show =, labels = list(show =), encoding = list(color =))}.
+#'   \code{encoding$color} reads the field \code{support}, the Newick label
+#'   after the node's closing paren.
+#' @param encoding What every feature mark, features panel and features track
+#'   reads where it names none, as \code{list(color =, text = list(field =))}:
+#'   \code{color} a color object over a field of the features \code{gff}
+#'   carries, and \code{text} the field drawn inside a span.
 #' @param row_panels Panels drawn between the tree and the alignment. A list of
-#'   panels, each a list with a \code{kind}. \code{kind = "strip"} fills one
+#'   panels, each a list with a \code{mark}. \code{mark = "rect"} fills one
 #'   cell per row by a field of \code{row_data},
-#'   \code{encoding = list(fill = list(field =, scale =, legend =))}, which is
-#'   ggtree's
-#'   \code{gheatmap}. \code{kind = "features"} draws the spans the \code{gff}
-#'   carries, over the alignment's columns (\code{x = "column"}) or over each
-#'   row's own residue positions (\code{x = "position"}), with
-#'   \code{encoding = list(fill = list(field =, scale =), text = list(field =))}
-#'   and \code{transform = list(list(type = "align", on = "genE"))}. A strip's
-#'   and a features panel's \code{fill} take \code{scale} and \code{legend}
-#'   as an encoding does. A features panel takes \code{position}, as a
-#'   features column track does. \code{kind = "bar"} and
-#'   \code{kind = "point"} draw a numeric \code{row_data} field along an axis,
+#'   \code{encoding = list(color = list(field =, scale =, legend =))}, which
+#'   is ggtree's \code{gheatmap}. \code{mark = "features"} draws the spans the
+#'   \code{gff} carries, over the alignment's columns
+#'   (\code{coordinates = "alignment"}) or over each row's own residue
+#'   positions (\code{coordinates = "sequence"}, the default), with
+#'   \code{encoding = list(color = list(field =, scale =),
+#'   text = list(field =))}, \code{transform = list(list(type = "align",
+#'   on = "genE"))} and \code{position}, as a features column track takes it.
+#'   \code{mark = "bar"} and \code{mark = "point"} draw a numeric
+#'   \code{row_data} field along an axis,
 #'   \code{encoding = list(x = list(field =, scale = list(type =,
 #'   domainMin =, domainMax =, domainQuantile =)))} with \code{type}
-#'   \code{"linear"} or \code{"log"}, and a point takes \code{size}, its
-#'   diameter in pixels. \code{kind = "text"} prints a field,
+#'   \code{"linear"} or \code{"log"}, and a point takes
+#'   \code{encoding$size = list(value =)}, its diameter in pixels.
+#'   \code{mark = "text"} prints a field,
 #'   \code{encoding = list(text = list(field =))}. These three take an
 #'   optional \code{encoding$color}, a color object over a field, which is
 #'   ggtree's \code{geom_facet}. Every panel takes \code{width} in pixels
-#'   and \code{header}, the name drawn above the column.
-#' @param row_transform What the row axis does with the \code{row_data}
-#'   fields, as a list with any of \code{filter}, a list of tests each
-#'   \code{list(field =, oneOf =)} or \code{list(field =, range = c(min,
-#'   max))} with \code{NA} for an open end; \code{sort}, a list of
-#'   \code{list(field =, order =)} with \code{order} \code{"ascending"}
-#'   or \code{"descending"}; and \code{facet}, \code{list(field =, sort =)}.
-#'   \code{\link{filter_msa_rows}}, \code{\link{arrange_msa_rows}} and
-#'   \code{\link{facet_msa_rows}} build it.
+#'   and \code{name}, drawn above the column.
+#' @param rows What the row axis does with the \code{row_data} fields, as a
+#'   list with any of \code{filter}, a list of field predicates as
+#'   \code{\link{filter_msa_rows}} writes them; \code{sort}, a list of row
+#'   names that lead and \code{list(field =, order =)} keys, with
+#'   \code{order} \code{"ascending"} or \code{"descending"}; \code{color}, a
+#'   color object washing each row across the tree gutter and the
+#'   alignment; and \code{tree = list(order =, root =)}. \code{order} is
+#'   the order each node's children draw in, top to bottom:
+#'   \code{"branchLength"} (the default, shortest branch first),
+#'   \code{"input"} (as the tree file gives them), \code{"ladderize"}
+#'   (fewest tips first) or \code{"ladderizeReverse"} (most tips first).
+#'   \code{root} is \code{"midpoint"}, halfway along the longest path between
+#'   two tips, or a character vector of outgroup tip names, rooting on the
+#'   branch above their common ancestor. \code{\link{filter_msa_rows}},
+#'   \code{\link{arrange_msa_rows}}, \code{\link{scale_row_color}} and
+#'   \code{\link{coord_tree}} write it as layers.
+#' @param facet Bands of rows by a \code{row_data} field, as a field name or
+#'   \code{list(field =, sort =)}. \code{\link{facet_msa_rows}} writes it.
 #' @param relative_to A row name. Every other row draws as its differences from
 #'   that row, with matching residues as \code{.} and a gap matching its gap
 #'   as the gap.
@@ -221,8 +233,6 @@
 #' @param row_height Height of one row in pixels (vertical zoom).
 #' @param allowed_gappyness Hide columns that are at least this percent gaps.
 #'   Default 100, which hides nothing.
-#' @param draw_tree Logical. If \code{TRUE} (default), draw the phylogeny. If
-#'   \code{FALSE}, leave a gutter holding the row labels alone.
 #' @param tree_area_width Width of the tree and label gutter in pixels. Unset,
 #'   the gutter fits the labels and the tree.
 #' @param theme \code{"light"} (default), \code{"dark"}, or a list of MUI theme
@@ -232,6 +242,12 @@
 #' @param height Widget height (CSS units or pixels).
 #' @param width Widget width (CSS units or pixels).
 #' @param element_id HTML element ID.
+#' @param residue_color,encodings,row_transform,show_branch_len,draw_tree,tree_order,tree_root
+#'   Deprecated: the react-msaview 11 spellings, which warn and write
+#'   \code{residues}; \code{labels}, \code{rows$color}, \code{branches},
+#'   \code{nodes} and \code{encoding}; \code{rows} and \code{facet};
+#'   \code{branches$lengths}; \code{branches$show}; and
+#'   \code{rows$tree$order} and \code{rows$tree$root}.
 #' @return An \code{htmlwidget} object.
 #'
 #' @examples
@@ -261,10 +277,10 @@
 #' # --- With Biostrings ---
 #' library(Biostrings)
 #' dna <- readDNAStringSet("aligned.fasta")
-#' msaview(msa = dna, residue_color = "nucleotide")
+#' msaview(msa = dna, residues = "nucleotide")
 #'
 #' aa <- readAAStringSet("proteins.fasta")
-#' msaview(msa = aa, residue_color = "clustal")
+#' msaview(msa = aa, residues = "clustal")
 #'
 #' # --- With Biostrings MultipleAlignment ---
 #' library(Biostrings)
@@ -300,7 +316,7 @@
 #' msaview(
 #'   msa = seqs,
 #'   column_tracks = list(
-#'     list(id = "dnds", name = "dN/dS", kind = "bar",
+#'     list(id = "dnds", name = "dN/dS", mark = "bar",
 #'          values = dnds,
 #'          encoding = list(y = list(scale = list(domainMax = 2))),
 #'          row = names(seqs)[1])
@@ -317,12 +333,14 @@
 #' )
 #'
 #' # --- Residue colors ---
-#' msaview(msa = "alignment.fa", residue_color = "clustalx_protein_dynamic")
-#' msaview(msa = "alignment.fa", residue_color = "percent_identity_dynamic")
+#' msaview(msa = "alignment.fa", residues = "clustalx_protein_dynamic")
+#' msaview(msa = "alignment.fa", residues = "percent_identity_dynamic")
 #' msaview(msa = "alignment.fa",
-#'         residue_color = c(K = "#1f77b4", R = "#1f77b4", D = "#d62728"))
+#'         residues = c(K = "#1f77b4", R = "#1f77b4", D = "#d62728"))
 #' msaview(msa = "alignment.fa", gff = "domains.gff",
-#'         residue_color = list(channel = "color", scale = "clustal"))
+#'         residues = list(encoding = list(
+#'           color = list(scale = list(scheme = "clustal"))
+#'         )))
 #'
 #' # --- In Shiny ---
 #' # input$<output id>_click holds the clicked cell,
@@ -342,21 +360,24 @@
 #' @export
 msaview <- function(msa = NULL, tree = NULL, gff = NULL,
                     msa_url = NULL, tree_url = NULL, gff_url = NULL,
-                    residue_color = NULL, marks = NULL,
-                    column_tracks = NULL, show_branch_len = NULL,
-                    tree_order = NULL, tree_root = NULL,
+                    residues = NULL, marks = NULL,
+                    column_tracks = NULL,
                     highlights = NULL, highlight_columns = NULL,
                     clades = NULL,
                     residue_mappings = NULL, row_data = NULL,
-                    encodings = NULL, row_panels = NULL,
-                    row_transform = NULL, relative_to = NULL,
+                    labels = NULL, branches = NULL, nodes = NULL,
+                    encoding = NULL, row_panels = NULL,
+                    rows = NULL, facet = NULL, relative_to = NULL,
                     row_coordinates = NULL,
                     region = NULL, selection = NULL, trim_to_selection = NULL,
                     col_width = NULL, row_height = NULL,
-                    allowed_gappyness = NULL, draw_tree = NULL,
+                    allowed_gappyness = NULL,
                     tree_area_width = NULL,
                     theme = NULL, hide_header = NULL,
-                    height = NULL, width = NULL, element_id = NULL) {
+                    height = NULL, width = NULL, element_id = NULL,
+                    residue_color = NULL, encodings = NULL,
+                    row_transform = NULL, show_branch_len = NULL,
+                    draw_tree = NULL, tree_order = NULL, tree_root = NULL) {
   # the viewer fetches a URL itself; passed on as document text, a URL draws a
   # one-row alignment named after it
   msa_text <- if (is_url(msa)) NULL else convert_msa(msa)
@@ -376,20 +397,24 @@ msaview <- function(msa = NULL, tree = NULL, gff = NULL,
   props$treeUrl <- check_url(tree_url)
   props$gffUrl <- check_url(gff_url)
   props$features <- convert_features(gff)
-  props$residueColor <- convert_residue_color(residue_color)
+  props$residues <- convert_residues(
+    residues %||% deprecated_arg(residue_color, "residue_color", "residues"),
+    retired = is.null(residues)
+  )
   props$marks <- convert_marks(marks)
   props$columnTracks <- convert_column_tracks(column_tracks)
-  props$showBranchLen <- show_branch_len
-  props$treeOrder <- check_tree_order(tree_order)
-  props$treeRoot <- convert_tree_root(tree_root)
   props$highlights <- convert_highlights(highlights)
   props$highlightColumns <- convert_highlight_columns(highlight_columns)
   props$clades <- convert_clades(clades)
   props$residueMappings <- convert_residue_mappings(residue_mappings)
   props$rowData <- convert_row_data(row_data)
-  props$encodings <- convert_encodings(encodings)
+  props$labels <- convert_labels(labels)
+  props$branches <- convert_branches(branches)
+  props$nodes <- convert_nodes(nodes)
+  props$encoding <- convert_feature_encoding(encoding)
   props$rowPanels <- convert_row_panels(row_panels)
-  props$rowTransform <- convert_row_transform(row_transform)
+  props$rows <- convert_rows(rows)
+  props$facet <- convert_row_facet(facet)
   props$relativeTo <- sanitize_names_or_null(relative_to)
   props$rowCoordinates <- convert_row_coordinates(row_coordinates)
   props$region <- convert_region(region)
@@ -398,10 +423,23 @@ msaview <- function(msa = NULL, tree = NULL, gff = NULL,
   props$colWidth <- col_width
   props$rowHeight <- row_height
   props$allowedGappyness <- allowed_gappyness
-  props$drawTree <- draw_tree
   props$treeAreaWidth <- tree_area_width
   props$theme <- theme
   props$hideHeader <- hide_header
+  props <- Reduce(
+    function(p, edit) set_in(p, edit$path, edit$value, replace = FALSE),
+    c(
+      encodings_edits(encodings),
+      row_transform_edits(row_transform),
+      retired_edit(show_branch_len, "show_branch_len", c("branches", "lengths")),
+      retired_edit(draw_tree, "draw_tree", c("branches", "show")),
+      retired_edit(check_tree_order(tree_order), "tree_order",
+                   c("rows", "tree", "order")),
+      retired_edit(convert_tree_root(tree_root), "tree_root",
+                   c("rows", "tree", "root"))
+    ),
+    props
+  )
 
   htmlwidgets::createWidget(
     name = "msaview",
@@ -548,30 +586,47 @@ convert_row_data <- function(data, key = NULL) {
   stats::setNames(lapply(data, as.list), sanitize_names(names(data)))
 }
 
-# A color object as JSON, `list(field, scale = list(type, domain, range,
-# scheme, domainMin, ...), legend = list(title, labels, missingLabel))`, with
-# the scale's `domain` and `range` and the legend's `labels` kept arrays at
-# any length. `[[` reads `domain` exactly, where `$` would take `domainMax`.
-convert_color <- function(color) {
+# A color object as JSON, `list(field, value, scale = list(type, domain,
+# range, scheme, domainMin, ..., names, unknown, invalid), legend =
+# list(title, invalid))`, with the scale's `domain`, `range` and `names` kept
+# arrays at any length. `[[` reads `domain` exactly, where `$` would take
+# `domainMax`. The 11.x `legend$labels` and `legend$missingLabel` move to
+# `scale$names` and `legend$invalid`.
+convert_color <- function(color, what = "a color object") {
   color <- as.list(color)
-  if (!is.null(color$scale)) {
-    scale <- as.list(color$scale)
-    check_scale_type(scale[["type"]])
-    if (!is.null(scale[["domain"]])) {
-      scale[["domain"]] <- I(scale_domain(unlist(scale[["domain"]])))
-    }
-    if (!is.null(scale[["range"]])) {
-      scale[["range"]] <- I(as.character(unlist(scale[["range"]])))
-    }
-    color$scale <- scale
+  scale <- as.list(color[["scale"]])
+  legend <- lift_member(as.list(color[["legend"]]), "missingLabel", "invalid",
+                        paste0(what, "'s legend"))
+  if (!is.null(legend[["labels"]])) {
+    deprecated(paste0(what, "'s legend$labels"), "scale$names")
+    scale[["names"]] <- scale[["names"]] %||% legend[["labels"]]
+    legend[["labels"]] <- NULL
   }
-  if (!is.null(color$legend)) {
-    color$legend <- as.list(color$legend)
-    if (!is.null(color$legend$labels)) {
-      color$legend$labels <- I(as.character(unlist(color$legend$labels)))
+  check_scale_type(scale[["type"]])
+  for (member in c("domain", "range", "names")) {
+    if (!is.null(scale[[member]])) {
+      values <- unlist(scale[[member]])
+      scale[[member]] <- I(if (member == "domain") scale_domain(values)
+                           else as.character(values))
     }
   }
+  color[["scale"]] <- if (length(scale) > 0) scale
+  color[["legend"]] <- if (length(legend) > 0) legend
   color
+}
+
+# A color object that reads a field of the records, or holds one color as
+# `value` where `constant` allows it
+convert_field_color <- function(color, what, constant = FALSE) {
+  color <- as.list(color)
+  if (constant && !is.null(color[["value"]]) && is.null(color[["field"]])) {
+    color
+  } else if (is.null(color[["field"]])) {
+    stop(what, " is missing 'field'",
+         if (constant) ", the field it reads, or 'value', one color")
+  } else {
+    convert_color(color, what)
+  }
 }
 
 # a threshold scale's cuts are numbers, and an ordinal scale's values strings
@@ -595,30 +650,64 @@ check_value_scale_type <- function(type) {
   }
 }
 
-check_position <- function(position) {
-  if (!is.null(position) && !position %in% c("identity", "strandpile")) {
-    stop("position must be 'identity' or 'strandpile', got '", position, "'")
+# How a features track's or panel's overlapping spans share its height, the
+# 11.x `identity` read as `pile`
+lift_position <- function(record, what) {
+  record <- lift_value(record, "position", "identity", "pile", what)
+  check_one_of(record[["position"]], paste0(what, "'s position"),
+               c("pile", "strandpile"))
+  record
+}
+
+# The row axis: its `filter` and `sort` arrays at any length, `color` a color
+# object over a row field, and `tree` the tree's order and root
+convert_rows <- function(rows) {
+  if (is.null(rows)) return(NULL)
+  rows <- as.list(rows)
+  check_members(rows, "rows", c("filter", "sort", "color", "tree"))
+  drop_null(list(
+    filter = if (!is.null(rows[["filter"]])) {
+      unname(lapply(rows[["filter"]], convert_row_filter))
+    },
+    sort = if (!is.null(rows[["sort"]])) {
+      unname(lapply(rows[["sort"]], convert_row_sort))
+    },
+    color = if (!is.null(rows[["color"]])) {
+      convert_field_color(rows[["color"]], "rows$color", constant = TRUE)
+    },
+    tree = if (!is.null(rows[["tree"]])) convert_row_tree(rows[["tree"]])
+  ))
+}
+
+convert_row_tree <- function(tree) {
+  tree <- as.list(tree)
+  check_members(tree, "rows$tree", c("order", "root"))
+  drop_null(list(order = check_tree_order(tree[["order"]]),
+                 root = convert_tree_root(tree[["root"]])))
+}
+
+check_members <- function(record, what, members) {
+  if (!is.list(record) || !all(names(record) %in% members)) {
+    stop(what, " must be a list with any of ",
+         paste0("'", members, "'", collapse = ", "), ", got ",
+         paste0("'", names(record), "'", collapse = ", "))
   }
 }
 
-# One object holding the row axis's transforms, its `filter` and `sort` arrays
-# at any length
-convert_row_transform <- function(transform) {
+# The 11.x `row_transform`'s `filter` and `sort` as the members of `rows`,
+# and its `facet` as `facet`
+row_transform_edits <- function(transform) {
   if (is.null(transform)) return(NULL)
-  members <- c("filter", "sort", "facet")
-  if (!is.list(transform) || !all(names(transform) %in% members)) {
-    stop("row_transform must be a list with any of ",
-         paste0("'", members, "'", collapse = ", "))
-  }
-  drop_null(list(
-    filter = if (!is.null(transform$filter)) {
-      unname(lapply(transform$filter, convert_row_filter))
-    },
-    sort = if (!is.null(transform$sort)) {
-      unname(lapply(transform$sort, convert_row_sort))
-    },
-    facet = if (!is.null(transform$facet)) convert_row_facet(transform$facet)
-  ))
+  deprecated("row_transform", "rows and facet")
+  transform <- as.list(transform)
+  check_members(transform, "row_transform", c("filter", "sort", "facet"))
+  rows <- convert_rows(transform[intersect(c("filter", "sort"),
+                                           names(transform))])
+  c(lapply(names(rows), function(member) {
+    list(path = c("rows", member), value = rows[[member]])
+  }), if (!is.null(transform$facet)) {
+    list(list(path = "facet", value = convert_row_facet(transform$facet)))
+  })
 }
 
 row_filter_tests <- c("equal", "oneOf", "lt", "lte", "gt", "gte", "range",
@@ -657,107 +746,207 @@ convert_row_filter <- function(test, what = "a row filter") {
   test
 }
 
+# An entry of `rows.sort`: a row name that leads, or a key over a field
 convert_row_sort <- function(key) {
+  if (is.character(key) && length(key) == 1) return(sanitize_names(key))
   key <- as.list(key)
   if (is.null(key$field)) stop("a row sort needs a 'field'")
-  orders <- c("ascending", "descending")
-  if (!is.null(key$order) && !key$order %in% orders) {
-    stop("a row sort's order must be 'ascending' or 'descending', got '",
-         key$order, "'")
-  }
+  check_one_of(key$order, "a row sort's order", c("ascending", "descending"))
   key
 }
 
+# `facet` as a field name, or the field and the values whose bands lead
 convert_row_facet <- function(facet) {
+  if (is.null(facet)) return(NULL)
+  if (is.character(facet) && length(facet) == 1) return(facet)
   facet <- as.list(facet)
   if (is.null(facet$field)) stop("a row facet needs a 'field'")
   if (!is.null(facet$sort)) facet$sort <- I(as.character(unlist(facet$sort)))
   facet
 }
 
-# the channels that draw a field's text, which reads through no scale
+# Where each 11.x `encodings` channel lives in a 12.0 part, and whether it is
+# a text channel, which reads a field through no scale
+encoding_paths <- list(
+  tipLabel = c("labels", "encoding", "color"),
+  rowLabel = c("labels", "encoding", "text"),
+  rowTint = c("rows", "color"),
+  branch = c("branches", "encoding", "color"),
+  nodePoint = c("nodes", "encoding", "color"),
+  featureFill = c("encoding", "color"),
+  featureLabel = c("encoding", "text")
+)
+
 text_channels <- c("featureLabel", "rowLabel")
 
-# Each encoding serializes as one JSON object.
-convert_encodings <- function(encodings) {
+# Each 11.x `encodings` entry as an edit of the part member it moved to. A
+# channel repeated is read in its first entry, as 11.x read it.
+encodings_edits <- function(encodings) {
   if (is.null(encodings)) return(NULL)
+  deprecated("encodings", "labels, rows$color, branches, nodes and encoding")
   if (!is.list(encodings)) {
     stop("encodings must be a list of encodings, each a list with channel and field")
   }
   unname(lapply(encodings, function(e) {
+    e <- as.list(e)
     for (field in c("channel", "field")) {
       if (is.null(e[[field]])) stop("encoding is missing '", field, "'")
     }
-    channels <- c("tipLabel", "rowTint", "branch", "nodePoint", "rowLabel",
-                  "featureFill", "featureLabel")
-    if (!e$channel %in% channels) {
-      stop("encoding channel must be one of ",
-           paste0("'", channels, "'", collapse = ", "), ", got '",
-           e$channel, "'")
-    }
-    if (e$channel %in% text_channels) e else convert_color(e)
+    check_one_of(e$channel, "an encoding's channel", names(encoding_paths))
+    channel <- e$channel
+    e$channel <- NULL
+    list(
+      path = encoding_paths[[channel]],
+      value = if (channel %in% text_channels) list(field = e$field)
+              else convert_color(e, paste0("the ", channel, " encoding"))
+    )
   }))
 }
 
-# Each panel serializes as one JSON object, with its width and header scalars. A features panel
-# carries its channels under `encoding` and its transforms as an array.
+# A deprecated argument as the edit of the member it moved to
+retired_edit <- function(value, arg, path) {
+  if (is.null(value)) return(NULL)
+  deprecated(arg, paste(path, collapse = "$"))
+  list(list(path = path, value = value))
+}
+
+# A part's `encoding`, each channel a color object or a text field
+convert_part_encoding <- function(encoding, what, channels) {
+  encoding <- as.list(encoding)
+  check_members(encoding, paste0(what, "$encoding"), channels)
+  if (!is.null(encoding[["color"]])) {
+    encoding[["color"]] <- convert_field_color(
+      encoding[["color"]], paste0(what, "$encoding$color"), constant = TRUE
+    )
+  }
+  if (!is.null(encoding[["text"]])) {
+    encoding[["text"]] <- convert_text_channel(encoding[["text"]],
+                                               paste0(what, "$encoding$text"))
+  }
+  encoding
+}
+
+convert_text_channel <- function(text, what) {
+  text <- as.list(text)
+  if (is.null(text[["field"]])) stop(what, " is missing 'field'")
+  text
+}
+
+convert_part <- function(part, what, members, channels) {
+  if (is.null(part)) return(NULL)
+  part <- as.list(part)
+  check_members(part, what, members)
+  if (!is.null(part[["encoding"]])) {
+    part[["encoding"]] <- convert_part_encoding(part[["encoding"]], what,
+                                                channels)
+  }
+  part
+}
+
+convert_labels <- function(labels) {
+  labels <- convert_part(labels, "labels", c("show", "align", "encoding"),
+                         c("color", "text"))
+  check_one_of(labels$align, "labels$align", c("left", "right"))
+  labels
+}
+
+convert_branches <- function(branches) {
+  convert_part(branches, "branches", c("show", "lengths", "encoding"), "color")
+}
+
+convert_nodes <- function(nodes) {
+  nodes <- convert_part(nodes, "nodes", c("show", "labels", "encoding"),
+                        "color")
+  if (!is.null(nodes$labels)) {
+    nodes$labels <- as.list(nodes$labels)
+    check_members(nodes$labels, "nodes$labels", "show")
+  }
+  nodes
+}
+
+convert_feature_encoding <- function(encoding) {
+  if (is.null(encoding)) return(NULL)
+  convert_part_encoding(encoding, "the features'", c("color", "text"))
+}
+
+# Each panel serializes as one JSON object, with its width and name scalars.
+# A features panel carries its channels under `encoding` and its transforms as
+# an array. The 11.x spellings lift: `kind` to `mark`, `strip` to `rect`,
+# `header` to `name`, `encoding.fill` to `encoding.color`, a features panel's
+# `x` to `coordinates`, and a point's `size` to `encoding.size`.
 convert_row_panels <- function(panels) {
   if (is.null(panels)) return(NULL)
   if (!is.list(panels)) {
-    stop("row_panels must be a list of panels, each a list with kind and field")
+    stop("row_panels must be a list of panels, each a list with mark and encoding")
   }
   unname(lapply(panels, function(panel) {
-    panel$kind <- panel$kind %||% "strip"
-    kinds <- c("strip", "features", "bar", "point", "text")
-    if (!panel$kind %in% kinds) {
-      stop("row panel kind must be one of ",
-           paste0("'", kinds, "'", collapse = ", "), ", got '", panel$kind,
-           "'")
+    what <- "a row panel"
+    panel <- lift_mark(as.list(panel), what)
+    panel$mark <- panel$mark %||% "rect"
+    panel <- lift_value(panel, "mark", "strip", "rect", what)
+    check_one_of(panel$mark, "a row panel's mark",
+                 c("rect", "features", "bar", "point", "text"))
+    panel <- lift_member(panel, "header", "name", what)
+    panel$encoding <- if (!is.null(panel$encoding)) {
+      lift_member(as.list(panel$encoding), "fill", "color",
+                  paste0(what, "'s encoding"))
     }
     if (!is.null(panel$width)) panel$width <- as.numeric(panel$width)
-    if (panel$kind %in% c("bar", "point", "text")) {
-      return(convert_value_panel(panel))
+    if (panel$mark %in% c("bar", "point", "text")) {
+      convert_value_panel(panel)
+    } else if (panel$mark == "features") {
+      convert_features_panel(panel)
+    } else {
+      if (is.null(panel$encoding$color)) {
+        stop("a rect panel is missing 'encoding$color$field'")
+      }
+      panel$encoding <- list(color = convert_field_color(
+        panel$encoding$color, "a rect panel's color"
+      ))
+      panel
     }
-    if (panel$kind == "features") {
-      check_position(panel$position)
-      panel$x <- panel$x %||% "position"
-      if (!panel$x %in% c("column", "position")) {
-        stop("features panel x must be 'column' or 'position', got '",
-             panel$x, "'")
-      }
-      if (!is.null(panel$encoding)) {
-        panel$encoding <- as.list(panel$encoding)
-        fill <- panel$encoding$fill
-        if (!is.null(fill)) {
-          fill <- as.list(fill)
-          if (is.null(fill$field)) stop("features fill is missing 'field'")
-          panel$encoding$fill <- convert_color(fill)
-        }
-        if (!is.null(panel$encoding$text)) {
-          panel$encoding$text <- as.list(panel$encoding$text)
-        }
-      }
-      if (!is.null(panel$transform)) {
-        panel$transform <- unname(lapply(panel$transform, as.list))
-      }
-      return(panel)
-    }
-    fill <- panel$encoding$fill
-    if (is.null(fill$field)) stop("strip is missing 'encoding$fill$field'")
-    panel$encoding <- list(fill = convert_color(fill))
-    panel
   }))
+}
+
+coordinates_of_x <- c(column = "alignment", position = "sequence")
+
+convert_features_panel <- function(panel) {
+  what <- "a features panel"
+  panel <- lift_position(panel, what)
+  if (!is.null(panel$x)) {
+    deprecated(paste0(what, "'s x"), "coordinates")
+    check_one_of(panel$x, paste0(what, "'s x"), names(coordinates_of_x))
+    panel$coordinates <- panel$coordinates %||% coordinates_of_x[[panel$x]]
+    panel$x <- NULL
+  }
+  panel$coordinates <- panel$coordinates %||% "sequence"
+  check_one_of(panel$coordinates, paste0(what, "'s coordinates"),
+               c("alignment", "sequence"))
+  if (!is.null(panel$encoding)) {
+    panel$encoding <- convert_part_encoding(panel$encoding, what,
+                                            c("color", "text"))
+  }
+  if (!is.null(panel$filter)) {
+    panel$filter <- unname(lapply(panel$filter, convert_row_filter,
+                                  what = "a features panel's filter"))
+  }
+  if (!is.null(panel$transform)) {
+    panel$transform <- unname(lapply(panel$transform, as.list))
+  }
+  panel
 }
 
 # A bar or point panel reads a number through `encoding.x`, a field and its
 # value scale, and a text panel prints `encoding.text`'s field; each takes an
-# optional `encoding.color` over a field of its own
+# optional `encoding.color` over a field of its own, and a point
+# `encoding.size`, its diameter in pixels
 convert_value_panel <- function(panel) {
+  what <- paste("a", panel$mark, "panel")
   encoding <- as.list(panel$encoding)
-  channel <- if (panel$kind == "text") "text" else "x"
+  channel <- if (panel$mark == "text") "text" else "x"
   read <- as.list(encoding[[channel]])
   if (is.null(read$field)) {
-    stop("a ", panel$kind, " panel is missing 'encoding$", channel, "$field'")
+    stop(what, " is missing 'encoding$", channel, "$field'")
   }
   if (!is.null(read$scale)) {
     read$scale <- as.list(read$scale)
@@ -765,36 +954,57 @@ convert_value_panel <- function(panel) {
   }
   encoding[[channel]] <- read
   if (!is.null(encoding$color)) {
-    color <- as.list(encoding$color)
-    if (is.null(color$field)) {
-      stop("a ", panel$kind, " panel's color is missing 'field'")
-    }
-    encoding$color <- convert_color(color)
+    encoding$color <- convert_field_color(encoding$color,
+                                          paste0(what, "'s color"))
+  }
+  if (!is.null(panel$size)) {
+    deprecated(paste0(what, "'s size"), "encoding$size$value")
+    encoding$size <- encoding$size %||% panel$size
+    panel$size <- NULL
+  }
+  if (!is.null(encoding$size)) {
+    size <- encoding$size
+    encoding$size <- list(value = as.numeric(if (is.list(size)) size$value
+                                             else size))
   }
   panel$encoding <- encoding
-  if (!is.null(panel$size)) panel$size <- as.numeric(panel$size)
   panel
 }
 
+clade_ops <- c("collapse", "focus", "rotate")
+
 # Each clade serializes as one JSON object. `mrca` and `range` stay arrays at
 # length one, and they hold row names, so they take the substitution the
-# alignment and the tree take.
+# alignment and the tree take. The 11.x `mark: "highlight"` is a band, and
+# `mark: "collapse" | "focus" | "rotate"` an `op`.
 convert_clades <- function(clades) {
   if (is.null(clades)) return(NULL)
   if (!is.list(clades)) {
     stop("clades must be a list of clades, each a list with mrca or range, and tips")
   }
   unname(lapply(clades, function(clade) {
+    clade <- lift_value(as.list(clade), "mark", "highlight", "band", "a clade")
+    if (isTRUE(clade$mark %in% clade_ops)) {
+      deprecated(paste0("a clade's mark = \"", clade$mark, "\""),
+                 paste0("op = \"", clade$mark, "\""))
+      clade$op <- clade$op %||% clade$mark
+      clade$mark <- NULL
+    }
     if (is.null(clade$mrca) && is.null(clade$range)) {
       stop("a clade needs 'mrca', the tip names it spans, or 'range', its two ends")
     }
     if (is.null(clade$tips)) {
       stop("a clade needs 'tips', the number of tips it covers")
     }
+    check_one_of(clade$mark, "a clade's mark", c("band", "bracket"))
+    check_one_of(clade$op, "a clade's op", clade_ops)
+    if (!is.null(clade$op) && is.null(clade$mrca)) {
+      stop("a clade's op needs 'mrca', the node it applies to")
+    }
     if (!is.null(clade$mrca)) clade$mrca <- I(sanitize_names(clade$mrca))
     if (!is.null(clade$range)) clade$range <- I(sanitize_names(clade$range))
     clade$tips <- as.integer(clade$tips)
-    clade$mark <- clade$mark %||% "highlight"
+    if (is.null(clade$mark) && is.null(clade$op)) clade$mark <- "band"
     clade
   }))
 }
@@ -871,38 +1081,40 @@ convert_selection <- function(selection) {
 }
 
 # Each mark serializes as one JSON object, its `filter` an array of tests read
-# as a row filter's are, a field `fill` a color object, and `height` a number
-# of pixels or `{band}`
+# as a row filter's are, its `encoding.color` a color object or one color, and
+# `height` a number of pixels or `{band}`
 convert_marks <- function(marks) {
   if (is.null(marks)) return(NULL)
   if (!is.list(marks)) {
-    stop("marks must be a list of marks, each a list with kind = \"features\"")
+    stop("marks must be a list of marks, each a list with mark = \"features\"")
   }
   unname(lapply(marks, convert_mark))
 }
 
 convert_mark <- function(mark) {
-  mark <- as.list(mark)
-  mark$kind <- mark$kind %||% "features"
-  check_one_of(mark$kind, "a mark's kind", "features")
+  what <- "a mark"
+  mark <- lift_mark(as.list(mark), what)
+  mark$mark <- mark$mark %||% "features"
+  check_one_of(mark$mark, "a mark's mark", "features")
+  check_one_of(mark$position, "a mark's position", c("overlap", "pile"))
   if (!is.null(mark$filter)) {
     mark$filter <- unname(lapply(mark$filter, convert_row_filter,
                                  what = "a mark's filter"))
   }
   if (!is.null(mark$encoding)) {
-    encoding <- as.list(mark$encoding)
-    if (!is.null(encoding$fill)) {
-      fill <- as.list(encoding$fill)
-      if (is.null(fill$field) == is.null(fill$value)) {
-        stop("a mark's fill needs a 'field' to read or a 'value', one color")
-      }
-      encoding$fill <- if (is.null(fill$field)) fill else convert_color(fill)
-    }
-    if (!is.null(encoding$text)) encoding$text <- as.list(encoding$text)
-    mark$encoding <- encoding
+    mark$encoding <- convert_part_encoding(
+      lift_member(as.list(mark$encoding), "fill", "color",
+                  paste0(what, "'s encoding")),
+      what, c("color", "text")
+    )
   }
   mark$height <- convert_mark_height(mark$height)
   mark
+}
+
+# A record's 11.x `kind` as its `mark`
+lift_mark <- function(record, what) {
+  lift_member(record, "kind", "mark", what)
 }
 
 convert_mark_height <- function(height) {
@@ -949,25 +1161,73 @@ convert_row_coordinates <- function(records) {
   }))
 }
 
-# The residueColor object, from itself as a list or from its scale alone: a
-# scheme name, or a named vector or list of colors whose names are the domain
-convert_residue_color <- function(color) {
-  members <- c("channel", "field", "scale")
-  if (is.null(color)) {
+# The residues part, from itself as a list, from the 11.x `residueColor`
+# object, or from the fill's scale alone: a scheme name, or a named vector or
+# list of colors whose names are the domain. `retired` is set where the value
+# came through `residue_color`, which has warned already.
+convert_residues <- function(residues, retired = FALSE) {
+  named <- is.list(residues) && length(residues) > 0 &&
+    !is.null(names(residues))
+  if (is.null(residues)) {
     NULL
-  } else if (is.list(color) && all(names(color) %in% members)) {
-    check_one_of(color$channel, "residue_color's channel", c("fill", "color"))
-    check_one_of(color$field, "residue_color's field", c("feature", "residue"))
-    record <- drop_null(list(
-      channel = color$channel,
-      field = color$field,
-      scale = convert_residue_scale(color$scale)
-    ))
-    if (length(record) > 0) record
+  } else if (named && all(names(residues) %in% c("encoding", "letters"))) {
+    convert_residues_part(residues)
+  } else if (named && all(names(residues) %in% c("channel", "field", "scale"))) {
+    if (!retired) {
+      deprecated("residues = list(channel =, field =, scale =)",
+                 "residues = list(encoding = list(fill =, color =))")
+    }
+    lift_residue_color(residues)
   } else {
-    list(scale = convert_residue_scale(color))
+    list(encoding = list(fill = list(scale = convert_residue_scale(residues))))
   }
 }
+
+convert_residues_part <- function(residues) {
+  encoding <- residues$encoding
+  if (!is.null(encoding)) {
+    encoding <- as.list(encoding)
+    check_members(encoding, "residues$encoding", c("fill", "color"))
+    for (channel in names(encoding)) {
+      encoding[[channel]] <- residue_channel(
+        encoding[[channel]], paste0("residues$encoding$", channel)
+      )
+    }
+    residues$encoding <- encoding
+  }
+  if (!is.null(residues$letters)) {
+    residues$letters <- as.list(residues$letters)
+    check_members(residues$letters, "residues$letters", "show")
+  }
+  residues
+}
+
+# A residue channel's color object, `{}` where it writes neither member
+residue_channel <- function(channel, what) {
+  channel <- as.list(channel)
+  check_members(channel, what, c("field", "scale"))
+  check_one_of(channel$field, paste0(what, "$field"), c("letter", "feature"))
+  record <- drop_null(list(field = channel$field,
+                           scale = convert_residue_scale(channel$scale)))
+  if (length(record) > 0) record else empty_object()
+}
+
+# The 11.x `residueColor`: `field: "residue"` on the fill reads the letter,
+# and the letters' channel reads the letter whatever its field
+lift_residue_color <- function(color) {
+  check_one_of(color$channel, "residue_color's channel", c("fill", "color"))
+  check_one_of(color$field, "residue_color's field", c("feature", "residue"))
+  channel <- color$channel %||% "fill"
+  field <- if (channel == "fill" && identical(color$field, "residue")) "letter"
+  record <- drop_null(list(field = field,
+                           scale = convert_residue_scale(color$scale)))
+  list(encoding = stats::setNames(
+    list(if (length(record) > 0) record else empty_object()), channel
+  ))
+}
+
+# a named empty list, which serializes as `{}` where list() would be `[]`
+empty_object <- function() stats::setNames(list(), character(0))
 
 convert_residue_scale <- function(scale) {
   named <- !is.null(names(scale)) && all(nzchar(names(scale)))
@@ -986,8 +1246,8 @@ convert_residue_scale <- function(scale) {
   } else if (is.character(scale) && length(scale) == 1) {
     list(scheme = scale)
   } else {
-    stop("residue_color must be a scheme name, a named vector of colors ",
-         "such as c(K = \"#1f77b4\"), or list(channel =, field =, scale =)")
+    stop("residues must be a scheme name, a named vector of colors ",
+         "such as c(K = \"#1f77b4\"), or list(encoding =, letters =)")
   }
 }
 
@@ -996,6 +1256,49 @@ check_one_of <- function(value, what, choices) {
     stop(what, " must be ", paste0("'", choices, "'", collapse = " or "),
          ", got ", paste0("'", value, "'", collapse = ", "))
   }
+}
+
+deprecated <- function(old, new) {
+  warning(old, " is deprecated, the react-msaview 11 spelling; use ", new,
+          call. = FALSE)
+}
+
+deprecated_arg <- function(value, old, new) {
+  if (!is.null(value)) deprecated(old, new)
+  value
+}
+
+# A record's 11.x member `old` moved to `new`, which wins where both are
+# written
+lift_member <- function(record, old, new, what) {
+  if (!is.null(record[[old]])) {
+    deprecated(paste0(what, "'s ", old), new)
+    record[[new]] <- record[[new]] %||% record[[old]]
+    record[[old]] <- NULL
+  }
+  record
+}
+
+# A record's member holding the 11.x value `old`, read as `new`
+lift_value <- function(record, member, old, new, what) {
+  if (identical(record[[member]], old)) {
+    deprecated(paste0(what, "'s ", member, " = \"", old, "\""),
+               paste0(member, " = \"", new, "\""))
+    record[[member]] <- new
+  }
+  record
+}
+
+# `x` with the member at `path` set to `value`, creating the lists on the way;
+# with `replace = FALSE` a member already set keeps its value
+set_in <- function(x, path, value, replace = TRUE) {
+  x <- if (is.list(x)) x else list()
+  if (length(path) == 1) {
+    if (replace || is.null(x[[path]])) x[[path]] <- value
+  } else {
+    x[[path[[1]]]] <- set_in(x[[path[[1]]]], path[-1], value, replace)
+  }
+  x
 }
 
 sanitize_names_or_null <- function(x) {
@@ -1074,45 +1377,65 @@ phylo_to_newick <- function(phy) {
   ape::write.tree(phy)
 }
 
+# Each track serializes as one JSON object. The 11.x spellings lift: `kind`
+# to `mark`, `arc` to `link`, `strip` to `rect`, a text track's `data` to
+# `values` and `encoding.fill` to `encoding.color`. A bare `color` is shorthand
+# for `encoding.color.value`, which a written `encoding.color` wins over.
 convert_column_tracks <- function(tracks) {
   if (is.null(tracks)) return(NULL)
   if (!is.list(tracks)) {
-    stop("column_tracks must be a list of tracks, each a list with id, name and kind")
+    stop("column_tracks must be a list of tracks, each a list with id, name and mark")
   }
   unname(lapply(tracks, function(track) {
-    for (field in c("id", "name", "kind")) {
+    what <- "a column track"
+    track <- lift_mark(as.list(track), what)
+    for (field in c("id", "name", "mark")) {
       if (is.null(track[[field]])) stop("column track is missing '", field, "'")
     }
-    kinds <- c("bar", "strip", "text", "arc", "features")
-    if (!track$kind %in% kinds) {
-      stop("column track kind must be one of ",
-           paste0("'", kinds, "'", collapse = ", "), ", got '", track$kind,
-           "'")
+    track <- lift_value(track, "mark", "arc", "link", what)
+    track <- lift_value(track, "mark", "strip", "rect", what)
+    check_one_of(track$mark, "a column track's mark",
+                 c("bar", "rect", "text", "link", "features"))
+    track <- lift_member(track, "data", "values", what)
+    if (track$mark == "features") track <- lift_position(track, what)
+    encoding <- lift_member(as.list(track$encoding), "fill", "color",
+                            paste0(what, "'s encoding"))
+    if (!is.null(track$color)) {
+      encoding$color <- encoding$color %||% list(value = track$color)
+      track$color <- NULL
     }
-    check_position(track$position)
-    # a one-column vector would unbox to a scalar; I() keeps it an array
-    if (!is.null(track$row)) track$row <- sanitize_names(track$row)
-    if (!is.null(track$values)) track$values <- I(as.numeric(track$values))
-    if (!is.null(track$encoding$color)) {
-      track$encoding$color <- convert_color(track$encoding$color)
-    }
-    if (!is.null(track$encoding$y$scale)) {
-      check_value_scale_type(track$encoding$y$scale$type)
-    }
-    if (!is.null(track$encoding$fill)) {
-      if (is.null(track$encoding$fill$field)) {
-        stop("a features track's fill is missing 'field'")
+    if (!is.null(encoding$color)) {
+      encoding$color <- if (track$mark == "features") {
+        convert_field_color(encoding$color, "a features track's color",
+                            constant = TRUE)
+      } else {
+        convert_color(encoding$color, paste0("a ", track$mark,
+                                             " track's color"))
       }
-      track$encoding$fill <- convert_color(track$encoding$fill)
     }
-    if (!is.null(track$encoding$text)) {
-      track$encoding$text <- as.list(track$encoding$text)
+    if (!is.null(encoding$y$scale)) {
+      check_value_scale_type(encoding$y$scale$type)
+    }
+    if (!is.null(encoding$text)) {
+      encoding$text <- convert_text_channel(encoding$text,
+                                            "a features track's text")
+    }
+    track$encoding <- if (length(encoding) > 0) encoding
+    # a one-column vector would unbox to a scalar; I() keeps it an array, and
+    # a text track's string stays one string
+    if (!is.null(track$row)) track$row <- sanitize_names(track$row)
+    if (!is.null(track$values)) {
+      track$values <- if (track$mark == "text") {
+        paste(unlist(track$values), collapse = "")
+      } else {
+        I(as.numeric(unlist(track$values)))
+      }
     }
     if (!is.null(track$arcs)) track$arcs <- convert_arcs(track$arcs)
     if (!is.null(track$features)) {
       track$features <- convert_spans(track$features, "a features track")
     }
-    if (track$kind == "features" && is.null(track$features)) {
+    if (track$mark == "features" && is.null(track$features)) {
       stop("a features track needs 'features', its spans")
     }
     track

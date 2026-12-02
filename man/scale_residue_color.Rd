@@ -10,26 +10,29 @@ scale_residue_color(scheme = NULL, channel = NULL, field = NULL)
 \item{scheme}{A color scheme name, such as \code{"clustal"} or
 \code{"nucleotide"}, or a named vector of colors keyed by residue letter,
 such as \code{c(K = "#1f77b4", R = "#1f77b4")}, which leaves every letter
-it does not name uncolored. \code{msaview()}'s \code{residue_color} lists
+it does not name uncolored. \code{msaview()}'s \code{residues} lists
 the schemes.}
 
 \item{channel}{What the scale paints: \code{"fill"} (default) colors each
-cell's background, \code{"color"} colors the letters, which lets a domain
-overlay mark each span with a bar under the row.}
+cell's background, written to \code{residues$encoding$fill}, and
+\code{"color"} colors the letters and leaves the cells plain, written to
+\code{residues$encoding$color}, which lets a feature mark draw each span
+as a bar under the row.}
 
-\item{field}{What a cell reads: \code{"feature"} (default) takes the color
-a domain overlay gives the span covering the cell, while the overlay draws
-one, and \code{"residue"} keeps the residue's color and marks each domain
-with a bar under its row.}
+\item{field}{What a filled cell reads: \code{"feature"} (default) takes
+the color the feature mark covering the cell gives it, while a mark draws
+one, and \code{"letter"} keeps the residue's color and draws each feature
+as a bar under its row. The 11.x \code{"residue"} warns and reads as
+\code{"letter"}.}
 }
 \value{
 A layer to add to a viewer with \code{+}.
 }
 \description{
-Writes the viewer's \code{residueColor}, the color object of the residue
-mark. Each argument left unset keeps what \code{msaview(residue_color =)}
-or an earlier \code{scale_residue_color()} gave it, so a layer can change
-the channel alone and keep the scheme.
+Writes the viewer's \code{residues}, the part that colors the residue
+cells and letters. Each argument left unset keeps what
+\code{msaview(residues =)} or an earlier \code{scale_residue_color()} gave
+it, so a layer can change the channel alone and keep the scheme.
 }
 \examples{
 \dontrun{
@@ -39,7 +42,7 @@ msaview(msa = "p53.aln") +
 
 msaview(msa = "p53.aln") +
   geom_msa_domains("p53-domains.gff") +
-  scale_residue_color("clustal", field = "residue")
+  scale_residue_color("clustal", field = "letter")
 
 msaview(msa = "p53.aln") +
   scale_residue_color(c(K = "#1f77b4", R = "#1f77b4", D = "#d62728"))

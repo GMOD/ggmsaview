@@ -23,7 +23,8 @@ field first and each further one ordering the rows the ones before it leave
 tied, which is dplyr's \code{arrange}. Wrap a field in \code{desc()} to
 sort it descending, or give \code{order}. Values sort in natural order:
 numbers by value, and digit runs by magnitude, so \code{2.3.2.1a} sorts
-before \code{2.3.4.4b}. Rows with no value sort last.
+before \code{2.3.4.4b}. Rows with no value sort last. Writes the viewer's
+\code{rows$sort}.
 }
 \details{
 A tree sets the row order, so with a tree the viewer leaves the rows in

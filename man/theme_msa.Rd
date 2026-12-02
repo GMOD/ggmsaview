@@ -21,10 +21,11 @@ merged over the JBrowse theme.}
 
 \item{col_width, row_height}{Pixels per column and per row.}
 
-\item{draw_tree}{Draw the phylogeny. FALSE leaves a gutter holding the row
-labels alone.}
+\item{draw_tree}{Draw the phylogeny, the viewer's \code{branches$show}.
+FALSE leaves a gutter holding the row labels alone.}
 
-\item{show_branch_len}{Draw branch lengths. FALSE draws a cladogram.}
+\item{show_branch_len}{Draw branch lengths, the viewer's
+\code{branches$lengths}. FALSE draws a cladogram.}
 
 \item{tree_area_width}{Width of the tree and label gutter in pixels. Unset,
 the gutter fits the labels and the tree.}

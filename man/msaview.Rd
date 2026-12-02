@@ -11,20 +11,21 @@ msaview(
   msa_url = NULL,
   tree_url = NULL,
   gff_url = NULL,
-  residue_color = NULL,
+  residues = NULL,
   marks = NULL,
   column_tracks = NULL,
-  show_branch_len = NULL,
-  tree_order = NULL,
-  tree_root = NULL,
   highlights = NULL,
   highlight_columns = NULL,
   clades = NULL,
   residue_mappings = NULL,
   row_data = NULL,
-  encodings = NULL,
+  labels = NULL,
+  branches = NULL,
+  nodes = NULL,
+  encoding = NULL,
   row_panels = NULL,
-  row_transform = NULL,
+  rows = NULL,
+  facet = NULL,
   relative_to = NULL,
   row_coordinates = NULL,
   region = NULL,
@@ -33,13 +34,19 @@ msaview(
   col_width = NULL,
   row_height = NULL,
   allowed_gappyness = NULL,
-  draw_tree = NULL,
   tree_area_width = NULL,
   theme = NULL,
   hide_header = NULL,
   height = NULL,
   width = NULL,
-  element_id = NULL
+  element_id = NULL,
+  residue_color = NULL,
+  encodings = NULL,
+  row_transform = NULL,
+  show_branch_len = NULL,
+  draw_tree = NULL,
+  tree_order = NULL,
+  tree_root = NULL
 )
 }
 \arguments{
@@ -82,8 +89,8 @@ msaview(
 alignment, the tree or the GFF from, the same as passing the URL as
 \code{msa}, \code{tree} or \code{gff}.}
 
-\item{residue_color}{How the residues take their colors, the viewer's
-\code{residueColor}. A scheme name colors every residue through that
+\item{residues}{How the residues take their colors, the viewer's
+\code{residues}. A scheme name colors every residue through that
 scheme: \code{"maeditor"} (default), \code{"clustal"}, \code{"lesk"},
 \code{"cinema"}, \code{"flower"}, \code{"clustalx_protein"},
 \code{"jalview_taylor"}, \code{"jalview_zappo"},
@@ -96,66 +103,57 @@ scheme: \code{"maeditor"} (default), \code{"clustal"}, \code{"lesk"},
 colors keyed by residue letter, such as
 \code{c(K = "#1f77b4", R = "#1f77b4")}, colors the letters it names in
 either case and leaves every other letter uncolored. Either is the
-\code{scale} of the full object,
-\code{list(channel =, field =, scale =)}: \code{channel} \code{"fill"}
-(default) colors each cell and \code{"color"} the letters, which lets a
-domain overlay mark each span with a bar under its row, and \code{field}
-\code{"feature"} (default) lets a domain overlay fill the cells its spans
-cover while \code{"residue"} keeps the residue colors under it.
-\code{\link{scale_residue_color}} writes the same object as a layer.}
+\code{scale} of the cells' fill, in the whole part
+\code{list(encoding = list(fill = list(field =, scale =),
+color = list(scale =)), letters = list(show =))}: \code{fill} colors
+each cell and \code{color} each letter. A \code{fill} with
+\code{field = "feature"} (the default) takes the color of the feature
+mark covering a cell while one draws, and \code{field = "letter"} keeps
+the residue colors under the marks. \code{letters = list(show = FALSE)}
+leaves the letters out. \code{\link{scale_residue_color}} writes the
+same part as a layer.}
 
 \item{marks}{The feature marks drawn over the alignment's cells, in drawing
 order, each over the features of \code{gff} its \code{filter} keeps. A
-list of marks, each a list with \code{kind = "features"}, and optionally
-\code{filter}, a list of tests each \code{list(field =, oneOf =)} or
-\code{list(field =, range = c(min, max))} with \code{NA} for an open end,
-which a feature passes when it passes every one; \code{encoding},
-\code{list(fill = list(field =, scale =, legend =), text = list(field =))}
-as a features panel takes it, or \code{fill = list(value =)} for one
-color; and \code{height}, pixels, or \code{list(band =)}, a fraction of
-the row height. A mark as tall as the row covers its cells, and a shorter
-one is a bar at the foot of the row. \code{NULL} (the default) draws one
-mark over every feature, the domain overlay, and \code{list()} draws none.
-\code{\link{geom_msa_mark}} adds one mark as a layer.}
+list of marks, each a list with \code{mark = "features"}, and optionally
+\code{filter}, a list of field predicates as
+\code{\link{filter_msa_rows}} writes them, which a feature passes when it
+passes every one; \code{encoding},
+\code{list(color = list(field =, scale =, legend =), text = list(field =))}
+as a features panel takes it, or \code{color = list(value =)} for one
+color; \code{height}, pixels, or \code{list(band =)}, a fraction of
+the row height; and \code{position}, \code{"overlap"} (the default) or
+\code{"pile"}, which packs overlapping spans into sub-rows. A mark as tall
+as the row covers its cells, and a shorter one is a bar at the foot of
+the row. \code{NULL} (the default) draws one mark over every feature, the
+domain overlay, and \code{list()} draws none. \code{\link{geom_msa_mark}}
+adds one mark as a layer.}
 
 \item{column_tracks}{Tracks supplied as data, drawn above the alignment
 beside the computed conservation tracks. A list of tracks, each a list
-with \code{id}, \code{name}, \code{kind} (\code{"bar"}, \code{"strip"},
-\code{"text"}, \code{"arc"} or \code{"features"}), and then
+with \code{id}, \code{name}, \code{mark} (\code{"bar"}, \code{"rect"},
+\code{"text"}, \code{"link"} or \code{"features"}), and then
 \code{values} (a numeric vector, one per column, drawn as bars or as a
-strip of cells), \code{data} (a string, one character per column), or
-\code{arcs} (pairs of positions joined by a curve, given as a data frame
-with \code{start} and \code{end} columns and an optional \code{color}
-and \code{value}, or a list of such lists), or for
-\code{kind = "features"} \code{features} (spans, as a data frame with
+row of cells, or for a text track a string, one character per column),
+or \code{arcs} (pairs of positions a link joins by a curve, given as a
+data frame with \code{start} and \code{end} columns and an optional
+\code{color} and \code{value}, or a list of such lists), or for
+\code{mark = "features"} \code{features} (spans, as a data frame with
 \code{start} and \code{end} and optionally \code{strand},
 \code{color} and other fields, or a list of such lists), drawn as boxes
 or strand arrows through
-\code{encoding = list(fill = list(field =, scale =, legend =),
-text = list(field =))} and \code{position} (\code{"identity"} or
-\code{"strandpile"}). A bar, strip, text or arc track colors its own
+\code{encoding = list(color = list(field =, scale =, legend =),
+text = list(field =))} and \code{position} (\code{"pile"} or
+\code{"strandpile"}). A bar, rect, text or link track colors its own
 values through \code{encoding = list(color = list(scale =, legend =))},
-the color object of \code{encodings} with no \code{field}, or draws in
-one color as \code{encoding = list(color = list(value =))}. A bar's
+a color object with no \code{field}, or draws in one color as
+\code{encoding = list(color = list(value =))}. A bar's
 height reads its value through
 \code{encoding = list(y = list(scale = list(type =, domainMin =,
 domainMax =, domainQuantile =)))}, \code{type} \code{"linear"} (from 0
 to 1 by default) or \code{"log"}. Give \code{row} to index the residues
 of that row instead of alignment columns. \code{color} is shorthand for
-\code{encoding$color$value}, or on a features track the fill of a span
-no scale colors, and \code{height} sets the pixel height.}
-
-\item{show_branch_len}{Logical. If \code{TRUE}, draw branch lengths
-(phylogram). If \code{FALSE}, draw a cladogram.}
-
-\item{tree_order}{The order each node's children draw in, top to bottom:
-\code{"branchLength"} (the default, shortest branch first),
-\code{"input"} (as the tree file gives them), \code{"ladderize"}
-(fewest tips first) or \code{"ladderizeReverse"} (most tips first).}
-
-\item{tree_root}{Where to root the tree: \code{"midpoint"}, halfway along
-the longest path between two tips, or a character vector of outgroup tip
-names, rooting on the branch above their common ancestor.}
+\code{encoding$color$value}, and \code{height} sets the pixel height.}
 
 \item{highlights}{A list of labeled highlights, each a list with 1-based
 inclusive coordinates: \code{list(start, end)} for alignment columns,
@@ -171,11 +169,11 @@ band, the way \code{highlights} draws a \code{start} and \code{end}.}
 \item{clades}{Clades of the tree to mark, each a list with \code{mrca} (tip
 names whose most recent common ancestor is the clade) or \code{range}
 (the first and last tip of a run, in display order), \code{tips} (the
-number of tips the clade covers), \code{mark} (\code{"highlight"},
-\code{"bracket"}, \code{"collapse"}, \code{"focus"} or
-\code{"rotate"}), and an
-optional \code{color} and \code{label}. A clade that resolves to a
-different number of tips is dropped.}
+number of tips the clade covers), \code{mark} (\code{"band"} or
+\code{"bracket"}), \code{op} (\code{"collapse"}, \code{"focus"} or
+\code{"rotate"}, which need \code{mrca}), and an optional \code{color}
+and \code{label}. A clade with neither \code{mark} nor \code{op} draws a
+band. A clade that resolves to a different number of tips is dropped.}
 
 \item{residue_mappings}{Which residue of which structure each residue of a
 row is, for a viewer showing a structure beside the alignment. A list of
@@ -190,57 +188,79 @@ lists with \code{rowStart}, \code{rowEnd}, \code{structStart} and
 field, the shape a ggtree \code{tibble(label = , trait = )} already has. A
 named list of fields per row works too.}
 
-\item{encodings}{What the viewer's own marks read from a table, as a list of
-lists with \code{channel} (\code{"tipLabel"} colors each tip label,
-\code{"rowTint"} washes the row across the tree gutter and the alignment,
-\code{"branch"} colors a tree edge whose tips all share one value, and
-\code{"rowLabel"} names the field each tip label prints, each from
-\code{row_data}; \code{"nodePoint"} fills the bubble on each internal
-node from its field \code{support}, the Newick label after the node's
-closing paren; \code{"featureFill"} colors each span of the
-annotation overlay and \code{"featureLabel"} names the field drawn inside
-a span, both from the features \code{gff} carries), \code{field}, and,
-for a color channel, \code{scale = list(domain =, range =, scheme =)}
-(\code{domain} lists values in legend order, each taking the
-\code{range} color at its index; \code{scheme} is a palette name such
-as \code{"set1"}) and \code{legend = list(title =)}. A scale also takes
-\code{type} (\code{"ordinal"}, \code{"linear"}, \code{"log"},
-\code{"threshold"} or \code{"identity"}), \code{domainMin}, \code{domainMax},
-\code{domainMid}, \code{domainQuantile} and \code{reverse}, and a
-legend \code{labels} and \code{missingLabel}, as the arguments of
-\code{\link{scale_row_color}} describe them.}
+\item{labels}{The tip labels, as
+\code{list(show =, align =, encoding = list(color =, text =))}:
+\code{show = FALSE} leaves them out, \code{align} is \code{"left"} or
+\code{"right"}, \code{encoding$color} is a color object over a
+\code{row_data} field, and \code{encoding$text = list(field =)} names the
+field each label prints. A color object is
+\code{list(field =, scale =, legend =)}, or \code{list(value =)} for one
+color: \code{scale = list(type =, domain =, range =, scheme =,
+domainMin =, domainMax =, domainMid =, domainQuantile =, reverse =,
+names =, unknown =, invalid =)} and \code{legend = list(title =,
+invalid =)}, as the arguments of \code{\link{scale_row_color}} describe
+them. \code{\link{scale_row_color}} and \code{\link{geom_msa_tiplab}}
+write it as layers.}
+
+\item{branches}{The tree's edges, as
+\code{list(show =, lengths =, encoding = list(color =))}:
+\code{show = FALSE} leaves the tree out and keeps a gutter for the row
+labels, \code{lengths = FALSE} draws a cladogram, and
+\code{encoding$color} colors an edge whose tips all share one value of a
+\code{row_data} field.}
+
+\item{nodes}{The bubbles on the tree's internal nodes, as
+\code{list(show =, labels = list(show =), encoding = list(color =))}.
+\code{encoding$color} reads the field \code{support}, the Newick label
+after the node's closing paren.}
+
+\item{encoding}{What every feature mark, features panel and features track
+reads where it names none, as \code{list(color =, text = list(field =))}:
+\code{color} a color object over a field of the features \code{gff}
+carries, and \code{text} the field drawn inside a span.}
 
 \item{row_panels}{Panels drawn between the tree and the alignment. A list of
-panels, each a list with a \code{kind}. \code{kind = "strip"} fills one
+panels, each a list with a \code{mark}. \code{mark = "rect"} fills one
 cell per row by a field of \code{row_data},
-\code{encoding = list(fill = list(field =, scale =, legend =))}, which is
-ggtree's
-\code{gheatmap}. \code{kind = "features"} draws the spans the \code{gff}
-carries, over the alignment's columns (\code{x = "column"}) or over each
-row's own residue positions (\code{x = "position"}), with
-\code{encoding = list(fill = list(field =, scale =), text = list(field =))}
-and \code{transform = list(list(type = "align", on = "genE"))}. A strip's
-and a features panel's \code{fill} take \code{scale} and \code{legend}
-as an encoding does. A features panel takes \code{position}, as a
-features column track does. \code{kind = "bar"} and
-\code{kind = "point"} draw a numeric \code{row_data} field along an axis,
+\code{encoding = list(color = list(field =, scale =, legend =))}, which
+is ggtree's \code{gheatmap}. \code{mark = "features"} draws the spans the
+\code{gff} carries, over the alignment's columns
+(\code{coordinates = "alignment"}) or over each row's own residue
+positions (\code{coordinates = "sequence"}, the default), with
+\code{encoding = list(color = list(field =, scale =),
+text = list(field =))}, \code{transform = list(list(type = "align",
+on = "genE"))} and \code{position}, as a features column track takes it.
+\code{mark = "bar"} and \code{mark = "point"} draw a numeric
+\code{row_data} field along an axis,
 \code{encoding = list(x = list(field =, scale = list(type =,
 domainMin =, domainMax =, domainQuantile =)))} with \code{type}
-\code{"linear"} or \code{"log"}, and a point takes \code{size}, its
-diameter in pixels. \code{kind = "text"} prints a field,
+\code{"linear"} or \code{"log"}, and a point takes
+\code{encoding$size = list(value =)}, its diameter in pixels.
+\code{mark = "text"} prints a field,
 \code{encoding = list(text = list(field =))}. These three take an
 optional \code{encoding$color}, a color object over a field, which is
 ggtree's \code{geom_facet}. Every panel takes \code{width} in pixels
-and \code{header}, the name drawn above the column.}
+and \code{name}, drawn above the column.}
 
-\item{row_transform}{What the row axis does with the \code{row_data}
-fields, as a list with any of \code{filter}, a list of tests each
-\code{list(field =, oneOf =)} or \code{list(field =, range = c(min,
-max))} with \code{NA} for an open end; \code{sort}, a list of
-\code{list(field =, order =)} with \code{order} \code{"ascending"}
-or \code{"descending"}; and \code{facet}, \code{list(field =, sort =)}.
-\code{\link{filter_msa_rows}}, \code{\link{arrange_msa_rows}} and
-\code{\link{facet_msa_rows}} build it.}
+\item{rows}{What the row axis does with the \code{row_data} fields, as a
+list with any of \code{filter}, a list of field predicates as
+\code{\link{filter_msa_rows}} writes them; \code{sort}, a list of row
+names that lead and \code{list(field =, order =)} keys, with
+\code{order} \code{"ascending"} or \code{"descending"}; \code{color}, a
+color object washing each row across the tree gutter and the
+alignment; and \code{tree = list(order =, root =)}. \code{order} is
+the order each node's children draw in, top to bottom:
+\code{"branchLength"} (the default, shortest branch first),
+\code{"input"} (as the tree file gives them), \code{"ladderize"}
+(fewest tips first) or \code{"ladderizeReverse"} (most tips first).
+\code{root} is \code{"midpoint"}, halfway along the longest path between
+two tips, or a character vector of outgroup tip names, rooting on the
+branch above their common ancestor. \code{\link{filter_msa_rows}},
+\code{\link{arrange_msa_rows}}, \code{\link{scale_row_color}} and
+\code{\link{coord_tree}} write it as layers.}
+
+\item{facet}{Bands of rows by a \code{row_data} field, as a field name or
+\code{list(field =, sort =)}. \code{\link{facet_msa_rows}} writes it.}
 
 \item{relative_to}{A row name. Every other row draws as its differences from
 that row, with matching residues as \code{.} and a gap matching its gap
@@ -278,9 +298,6 @@ viewer replaces.}
 \item{allowed_gappyness}{Hide columns that are at least this percent gaps.
 Default 100, which hides nothing.}
 
-\item{draw_tree}{Logical. If \code{TRUE} (default), draw the phylogeny. If
-\code{FALSE}, leave a gutter holding the row labels alone.}
-
 \item{tree_area_width}{Width of the tree and label gutter in pixels. Unset,
 the gutter fits the labels and the tree.}
 
@@ -295,6 +312,12 @@ for a page or Shiny app drawing its own controls.}
 \item{width}{Widget width (CSS units or pixels).}
 
 \item{element_id}{HTML element ID.}
+
+\item{residue_color, encodings, row_transform, show_branch_len, draw_tree, tree_order, tree_root}{Deprecated: the react-msaview 11 spellings, which warn and write
+\code{residues}; \code{labels}, \code{rows$color}, \code{branches},
+\code{nodes} and \code{encoding}; \code{rows} and \code{facet};
+\code{branches$lengths}; \code{branches$show}; and
+\code{rows$tree$order} and \code{rows$tree$root}.}
 }
 \value{
 An \code{htmlwidget} object.
@@ -340,10 +363,10 @@ msaview(msa = seqs, tree = tree)
 # --- With Biostrings ---
 library(Biostrings)
 dna <- readDNAStringSet("aligned.fasta")
-msaview(msa = dna, residue_color = "nucleotide")
+msaview(msa = dna, residues = "nucleotide")
 
 aa <- readAAStringSet("proteins.fasta")
-msaview(msa = aa, residue_color = "clustal")
+msaview(msa = aa, residues = "clustal")
 
 # --- With Biostrings MultipleAlignment ---
 library(Biostrings)
@@ -379,7 +402,7 @@ msaview(msa = as(aligned, "AAStringSet"))
 msaview(
   msa = seqs,
   column_tracks = list(
-    list(id = "dnds", name = "dN/dS", kind = "bar",
+    list(id = "dnds", name = "dN/dS", mark = "bar",
          values = dnds,
          encoding = list(y = list(scale = list(domainMax = 2))),
          row = names(seqs)[1])
@@ -396,12 +419,14 @@ msaview(
 )
 
 # --- Residue colors ---
-msaview(msa = "alignment.fa", residue_color = "clustalx_protein_dynamic")
-msaview(msa = "alignment.fa", residue_color = "percent_identity_dynamic")
+msaview(msa = "alignment.fa", residues = "clustalx_protein_dynamic")
+msaview(msa = "alignment.fa", residues = "percent_identity_dynamic")
 msaview(msa = "alignment.fa",
-        residue_color = c(K = "#1f77b4", R = "#1f77b4", D = "#d62728"))
+        residues = c(K = "#1f77b4", R = "#1f77b4", D = "#d62728"))
 msaview(msa = "alignment.fa", gff = "domains.gff",
-        residue_color = list(channel = "color", scale = "clustal"))
+        residues = list(encoding = list(
+          color = list(scale = list(scheme = "clustal"))
+        )))
 
 # --- In Shiny ---
 # input$<output id>_click holds the clicked cell,

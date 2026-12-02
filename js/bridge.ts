@@ -53,7 +53,7 @@ import type {
   ColumnSpan,
   NodeWithIds,
   PanelAxis,
-  ResolvedStripPanel,
+  ResolvedRectPanel,
   ResolvedTextPanel,
   ResolvedValuePanel,
 } from '@lib/types.ts'
@@ -120,7 +120,7 @@ function trackTable(model: Model, track: BasicTrack['model']) {
     })
     return { title, bars }
   }
-  if (kind === 'strip') {
+  if (kind === 'rect') {
     const raw = model.columnTrackContent.get(track.id)?.raw
     const cells = table('col', 'key', 'color')
     colors?.columns?.forEach((color, i) => {
@@ -134,7 +134,7 @@ function trackTable(model: Model, track: BasicTrack['model']) {
     })
     return { title, cells }
   }
-  if (kind === 'arc') {
+  if (kind === 'link') {
     const arcs = table('start', 'end', 'key', 'color')
     for (const arc of track.arcs ?? []) {
       const value = arcColorValue(arc, !!colors?.identity)
@@ -199,9 +199,9 @@ function trackTable(model: Model, track: BasicTrack['model']) {
       const value = letterValue(letter)
       if (value !== undefined && !colors?.isHidden(value)) {
         const fill =
-          model.resolvedResidueColor.channel === 'fill'
-            ? hex(colorOf(col, letter, value))
-            : undefined
+          model.resolvedResidues.fill === undefined
+            ? undefined
+            : hex(colorOf(col, letter, value))
         push(cells, {
           col: col + 1,
           letter,
@@ -312,7 +312,7 @@ function featureTrackTables(model: Model, track: BasicTrack['model']) {
           colors: scale.colors,
           labelOf: span => scale.labels?.get(span.annotation),
         },
-        fieldChannel(spec?.encoding?.fill)?.field,
+        fieldChannel(spec?.encoding?.color ?? model.encoding?.color)?.field,
         scale.scale?.title ?? track.name,
         y => y,
       )
@@ -320,14 +320,14 @@ function featureTrackTables(model: Model, track: BasicTrack['model']) {
 }
 
 /**
- * The field a mark's fill reads and the title of the legend its scale lists:
- * its own `encoding.fill`, the `featureFill` encoding where it names none, and
- * no legend where it holds one color as `{value}`
+ * The field a mark's color reads and the title of the legend its scale lists:
+ * its own `encoding.color`, the top-level `encoding.color` where it names
+ * none, and no legend where it holds one color as `{value}`
  */
 function markFill(model: Model, mark: ResolvedMark) {
-  const written = mark.encoding?.fill
+  const written = mark.encoding?.color
   const fill = fieldChannel(written)
-  const shared = model.featureFillEncoding
+  const shared = model.featureColorScale
   return fill
     ? { field: fill.field, title: model.scaleOf(fill, 'features').title }
     : written === undefined
@@ -488,7 +488,7 @@ function textPanelMarks(model: Model, panel: ResolvedTextPanel) {
   }
 }
 
-function stripCells(model: Model, panel: ResolvedStripPanel) {
+function rectCells(model: Model, panel: ResolvedRectPanel) {
   const cells = table('row', 'key', 'color')
   model.leaves.forEach((leaf, i) => {
     const { name } = leaf.data
@@ -506,14 +506,14 @@ function stripCells(model: Model, panel: ResolvedStripPanel) {
 
 function rowPanelTables(model: Model) {
   return model.resolvedRowPanels.map(panel => ({
-    kind: panel.kind,
+    mark: panel.mark,
     header: panel.header,
     width: panel.width,
-    ...(panel.kind === 'strip'
-      ? stripCells(model, panel)
-      : panel.kind === 'text'
+    ...(panel.mark === 'rect'
+      ? rectCells(model, panel)
+      : panel.mark === 'text'
         ? textPanelMarks(model, panel)
-        : panel.kind === 'features'
+        : panel.mark === 'features'
           ? {
               axis: panel.axis ? axisGuide(panel.axis) : undefined,
               ...spanTables(
@@ -529,8 +529,8 @@ function rowPanelTables(model: Model) {
 
 // the ruler is left to the x axis, which numbers the same columns
 function trackTables(model: Model) {
-  const on = new Set(model.turnedOnTracks.map(t => t.model.id))
-  return model.tracks
+  const on = new Set(model.shownTracks.map(t => t.model.id))
+  return model.allTracks
     .filter(t => t.model.kind !== 'ruler')
     .map(({ model: track }) => ({
       id: track.id,
@@ -616,16 +616,16 @@ function legendTables(model: Model) {
 }
 
 function treeTables(model: Model) {
-  // an edge takes the `branch` channel's color of the node at its far end, a
+  // an edge takes the `branches` part's color of the node at its far end, a
   // node's own connector the color of the node
   const segments = table('x', 'y', 'xend', 'yend', 'color')
   const branch = model.branchColors
   const colorOf = (node: LaidOutNode<NodeWithIds>) =>
     hex(branch?.get(node.data.id))
   const collapsed = table('x', 'y', 'group')
-  // each internal node the nodePoint channel colors, keyed by its support
+  // each internal node the `nodes` part colors, keyed by its support
   const nodes = table('x', 'y', 'key', 'color')
-  const nodeColors = model.nodePointColors
+  const { nodeColors } = model
   if (model.tree.noTree) {
     return undefined
   }
@@ -633,7 +633,7 @@ function treeTables(model: Model) {
     rowHeight: 1,
     treeWidth: 1,
   })
-  const byLength = model.showBranchLen && rootToTipLength > 0
+  const byLength = model.branchLengths && rootToTipLength > 0
   const xOf = (node: LaidOutNode<NodeWithIds>) =>
     byLength ? node.branchLength : node.depthFraction
   // layoutTree puts the first tip at 0.5; the tables number rows from 1
@@ -681,7 +681,7 @@ function treeTables(model: Model) {
     segments,
     collapsed,
     nodes,
-    nodeTitle: model.encodingFor('nodePoint')?.title ?? null,
+    nodeTitle: model.nodeColorScale?.title ?? null,
     byLength,
     scaleBar: byLength ? (model.treeScaleBar ?? null) : null,
   }
@@ -715,7 +715,7 @@ function figure(propsJson: string) {
   const { leaves, columns, numColumns, relativeTo } = model
   const names = leaves.map(leaf => leaf.data.name)
   const rowOf = new Map(names.map((name, i) => [name, i + 1]))
-  const tints = model.rowTints
+  const tints = model.rowColors
   const tintOf = new Map(
     tints ? model.rowNames.map((name, i) => [name, tints[i]] as const) : [],
   )
@@ -723,7 +723,8 @@ function figure(propsJson: string) {
   const colorAt = tileColorFn(model)
   const colors = table('col', 'letter', 'fill', 'text', 'letterColor')
   const seen = new Set<string>()
-  const dynamic = model.dynamicColorSchemeName !== undefined
+  const dynamic =
+    model.resolvedResidues[model.residueChannel]?.dynamic !== undefined
   for (const seq of columns.values()) {
     for (let col = 0; col < seq.length; col++) {
       const letter = seq[col]!
@@ -761,32 +762,34 @@ function figure(propsJson: string) {
     }
   }
 
+  // a clade carrying only an op draws no mark; a band fills with the wash
+  // the viewer draws, a bracket with its mark's own color
   const clades = table('first', 'last', 'mark', 'color', 'label')
   for (const c of model.resolvedClades) {
-    push(clades, {
-      first: c.rows[0] + 1,
-      last: c.rows[1] + 1,
-      mark: c.mark,
-      // a highlight fills with the wash the viewer draws, a bracket with its
-      // mark's own color
-      color: hex(c.mark === 'highlight' ? c.color : (c.markColor ?? c.color)),
-      label: c.label,
-    })
+    if (c.mark !== undefined) {
+      push(clades, {
+        first: c.rows[0] + 1,
+        last: c.rows[1] + 1,
+        mark: c.mark,
+        color: hex(c.mark === 'band' ? c.color : (c.markColor ?? c.color)),
+        label: c.label,
+      })
+    }
   }
 
   return JSON.stringify({
     numColumns,
     rows: {
       name: names,
-      label: names.map(name => model.rowLabelOf(name)),
+      label: names.map(name => model.labelOf(name)),
       seq: names.map(name => columns.get(name) ?? ''),
-      labelColor: names.map(name => hex(model.tipLabelColors?.get(name)) ?? null),
+      labelColor: names.map(name => hex(model.labelColors?.get(name)) ?? null),
       tint: names.map(name => hex(tintOf.get(name)) ?? null),
     },
     colors,
     reference: relativeTo ?? null,
-    fillCells: model.cellFill === 'residue',
-    letterMode: model.cellFill === 'none',
+    fillCells: model.cellsFilledBy === 'residues',
+    letterMode: model.cellsFilledBy === 'none',
     lettersOverDomains:
       model.actuallyShowDomains &&
       model.resolvedMarks.some(mark => markCoversCells(model, mark)),
@@ -811,8 +814,8 @@ function figure(propsJson: string) {
       ? spanTables(
           model,
           domainOverlaySource(model, model.leaves),
-          model.featureFillEncoding?.field,
-          model.featureFillEncoding?.title ?? 'Domains',
+          model.featureColorScale?.field,
+          model.featureColorScale?.title ?? 'Domains',
         )
       : null,
     rowPanels: rowPanelTables(model),

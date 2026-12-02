@@ -70,7 +70,7 @@ bar panel as `geom_rect()` bars from 0, a point panel as `geom_point()`
 and a text panel as `geom_text()`, each over an axis at the panel's top
 with the ticks and labels the viewer's header band draws. A features panel
 over positions draws its position axis the same way. The tip labels print
-the field a `rowLabel` encoding names.
+the field `labels$encoding$text` names.
 }
 \examples{
 \dontrun{

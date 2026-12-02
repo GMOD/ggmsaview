@@ -15,11 +15,11 @@ test_that("rows come out in the tree's order with their visible columns", {
 })
 
 test_that("a static scheme colors by letter, a dynamic one by column", {
-  static <- msaview_layout(msaview(msa = msa, residue_color = "clustal"))
+  static <- msaview_layout(msaview(msa = msa, residues = "clustal"))
   expect_true(all(is.na(static$colors$col)))
   expect_match(static$colors$fill, "^#[0-9a-f]{6,8}$")
   dynamic <- msaview_layout(
-    msaview(msa = msa, residue_color = "clustalx_protein_dynamic")
+    msaview(msa = msa, residues = "clustalx_protein_dynamic")
   )
   expect_false(anyNA(dynamic$colors$col))
 })
@@ -127,7 +127,7 @@ test_that("a column track of your own reaches the figure", {
   skip_if_not_installed("patchwork")
   w <- msaview(msa = msa) +
     geom_msa_track(c(0.1, 0.5, 1, 0, 0, 0.2, 0.9), name = "score") +
-    geom_msa_track(name = "pairs", kind = "arc",
+    geom_msa_track(name = "pairs", mark = "link",
                    arcs = data.frame(start = 1, end = 5))
   lay <- msaview_layout(w)
   ids <- vapply(lay$tracks, function(t) t$id, character(1))
@@ -154,13 +154,13 @@ test_that("features and row panels come out as the mark the viewer draws", {
     geom_msa_rowdata(data.frame(name = c("human", "mouse", "fish"),
                                 clade = c("a", "a", "b"))) +
     geom_msa_strip("clade") +
-    geom_msa_features(x = "column", label = "Name")
+    geom_msa_features(coordinates = "alignment", label = "Name")
   lay <- msaview_layout(w)
   # an arrow where the feature has a strand, a box where it has none
   expect_equal(sort(as.vector(table(lay$features$shapes$group))), c(4, 5))
   expect_false(lay$fill_cells)
-  expect_equal(vapply(lay$row_panels, function(p) p$kind, ""),
-               c("strip", "features"))
+  expect_equal(vapply(lay$row_panels, function(p) p$mark, ""),
+               c("rect", "features"))
   expect_equal(lay$row_panels[[1]]$cells$row, 1:3)
   expect_equal(lay$row_panels[[1]]$title, "clade")
   expect_equal(lay$row_panels[[1]]$cells$key, c("a", "a", "b"))
@@ -193,9 +193,9 @@ test_that("a row encoding colors the names, the rows and the branches", {
   w <- msaview(msa = msa, tree = tree) +
     geom_msa_rowdata(data.frame(name = c("human", "mouse", "fish"),
                                 group = c("land", "land", "sea"))) +
-    scale_row_color("group", channel = "tipLabel") +
-    scale_row_color("group", channel = "rowTint") +
-    scale_row_color("group", channel = "branch")
+    scale_row_color("group", channel = "labels") +
+    scale_row_color("group", channel = "rows") +
+    scale_row_color("group", channel = "branches")
   lay <- msaview_layout(w)
   expect_false(anyNA(lay$rows$label_color))
   expect_false(anyNA(lay$rows$tint))
@@ -211,22 +211,24 @@ test_that("an NA in a layer's data frame takes the default", {
   expect_equal(lay$highlights$color, c(NA, "#123456"))
 })
 
-test_that("residue_color decides who fills the cells", {
+test_that("residues decides who fills the cells", {
   gff <- "##gff-version 3\nhuman\tpfam\tdomain\t2\t4\t.\t.\t.\tName=Dom"
   layout_of <- function(...) msaview_layout(msaview(msa = msa, gff = gff, ...))
   domains <- layout_of()
   expect_false(domains$fill_cells)
   expect_false(domains$letter_mode)
-  residues <- layout_of(residue_color = list(field = "residue"))
+  residues <- layout_of(residues = list(encoding = list(
+    fill = list(field = "letter")
+  )))
   expect_true(residues$fill_cells)
   expect_false(residues$letter_mode)
-  letters <- layout_of(residue_color = list(channel = "color"))
+  letters <- layout_of(residues = list(encoding = list(color = list())))
   expect_false(letters$fill_cells)
   expect_true(letters$letter_mode)
 
   track <- function(channel) {
     w <- msaview(msa = msa) +
-      geom_msa_track(text = "MKAAN", name = "t", kind = "text") +
+      geom_msa_track(values = "MKAAN", name = "t", mark = "text") +
       scale_residue_color(channel = channel)
     Filter(function(t) t$id == "t", msaview_layout(w)$tracks)[[1]]$cells$fill
   }
@@ -312,7 +314,7 @@ test_that("a legend's note reaches the layout and prints when plotting", {
     geom_msa_strip("year", type = "linear", domain_min = 2020,
                    domain_max = 2000)
   lay <- msaview_layout(w)
-  expect_equal(lay$scale_problems$record, "rowPanels[0].encoding.fill")
+  expect_equal(lay$scale_problems$record, "rowPanels[0].encoding.color")
   expect_equal(lay$scale_problems$slot, "scale.domainMax")
   expect_match(lay$legends[[1]]$note, "domainMax is below domainMin")
   expect_message(msaview_plot(w), "year: domainMax is below domainMin")
@@ -325,7 +327,7 @@ test_that("a features track's spans reach the figure as the span mark", {
                       strand = c("+", NA, "-"),
                       type = c("helix", "strand", "helix"))
   w <- msaview(msa = msa) +
-    geom_msa_track(spans, name = "SS", kind = "features", fill = "type",
+    geom_msa_track(spans, name = "SS", mark = "features", fill = "type",
                    label = "type", range = c(helix = "#e15759",
                                              strand = "#edc948"))
   lay <- msaview_layout(w)
@@ -385,7 +387,7 @@ dnds <- c(0.4, 1.8, 0.2, 1.1, 0.9, 1.5, 0.1)
 
 test_that("a text track keeps the colors its scale gives each letter", {
   lay <- msaview_layout(msaview(msa = msa) +
-    geom_msa_track(text = "12312AB", name = "frame", kind = "text",
+    geom_msa_track(values = "12312AB", name = "frame", mark = "text",
                    range = c("1" = "#aaaaaa", "2" = "#555555")))
   cells <- Filter(function(t) t$id == "frame", lay$tracks)[[1]]$cells
   expect_equal(cells$fill[cells$letter == "1"], c("#aaaaaa", "#aaaaaa"))
@@ -427,11 +429,11 @@ test_that("a log bar track's heights follow the positive values", {
   expect_equal(unique(bars$color), "#808080")
 })
 
-test_that("a strip track draws a cell per column in its scale's colors", {
+test_that("a rect track draws a cell per column in its scale's colors", {
   skip_if_not_installed("ggplot2")
   w <- msaview(msa = msa) +
     geom_msa_track(c(96, 94, 71, 48, NA, 80, 91), name = "pLDDT",
-                   kind = "strip", type = "threshold", domain = c(50, 70, 90),
+                   mark = "rect", type = "threshold", domain = c(50, 70, 90),
                    range = c("#ff7d45", "#ffdb13", "#65cbf3", "#0053d6"))
   lay <- msaview_layout(w)
   track <- Filter(function(t) t$id == "plddt", lay$tracks)[[1]]
@@ -444,10 +446,10 @@ test_that("a strip track draws a cell per column in its scale's colors", {
   expect_equal(tiles$fill, track$cells$color)
 })
 
-test_that("an arc's own color wins over the scale its value reads", {
+test_that("a link's own color wins over the scale its value reads", {
   skip_if_not_installed("ggplot2")
   w <- msaview(msa = msa) +
-    geom_msa_track(name = "contacts", kind = "arc", type = "linear",
+    geom_msa_track(name = "contacts", mark = "link", type = "linear",
                    range = c("#000000", "#ff0000"), domain_min = 0,
                    domain_max = 1,
                    arcs = data.frame(start = c(1, 2, 3), end = c(5, 7, 6),
@@ -476,7 +478,7 @@ test_that("a bar panel's bars start at 0 and its axis labels the scale", {
     geom_msa_bar("genome", fill = "host", range = "dark2")
   lay <- msaview_layout(w)
   panel <- lay$row_panels[[1]]
-  expect_equal(panel$kind, "bar")
+  expect_equal(panel$mark, "bar")
   expect_equal(panel$header, "genome")
   expect_equal(panel$marks$row, 1:3)
   expect_equal(unique(panel$marks$base), 1)
@@ -526,7 +528,7 @@ test_that("a features panel over positions carries a position axis", {
     sep = "\n"
   )
   lay <- msaview_layout(msaview(msa = msa, gff = gff) +
-    geom_msa_features(x = "position", width = 200))
+    geom_msa_features(coordinates = "sequence", width = 200))
   axis <- lay$row_panels[[1]]$axis
   expect_equal(axis$label[1], "0")
   expect_match(axis$label[length(axis$label)], "kb$")
@@ -590,7 +592,7 @@ test_that("a gap matching the reference's gap keeps its character", {
 test_that("the pinned reference row draws as its letters on its cells", {
   skip_if_not_installed("ggplot2")
   lay <- msaview_layout(msaview(msa = msa, relative_to = "mouse",
-                                residue_color = "clustal"))
+                                residues = "clustal"))
   track <- Filter(function(t) t$id == "reference-row", lay$tracks)[[1]]
   expect_true(track$on)
   expect_equal(paste(track$cells$letter, collapse = ""), "MKA-NSE")
@@ -618,8 +620,8 @@ modifications <- function(w) {
 test_that("marks draw in order, each in its own colors and height", {
   skip_if_not_installed("ggplot2")
   w <- modifications(msaview(msa = reads, gff = calls, relative_to = "ref") +
-    scale_residue_color("jbrowse_dna", field = "residue")) +
-    geom_msa_mark(list(type = "exon"), height = 3, color = "#2e7d32")
+    scale_residue_color("jbrowse_dna", field = "letter")) +
+    geom_msa_mark(list(type = "exon"), height = 3, fill = I("#2e7d32"))
   lay <- msaview_layout(w)
   expect_true(lay$fill_cells)
   expect_length(lay$marks, 2)
@@ -660,7 +662,9 @@ test_that("marks draw in order, each in its own colors and height", {
 
 test_that("a row-tall mark covers its cells over the residue colors", {
   lay <- msaview_layout(modifications(
-    msaview(msa = reads, gff = calls, residue_color = list(field = "residue"))
+    msaview(msa = reads, gff = calls,
+            residues = list(encoding = list(fill = list(field = "letter"))))
+
   ))
   expect_true(lay$fill_cells)
   expect_true(lay$letters_over_domains)

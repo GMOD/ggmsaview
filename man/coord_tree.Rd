@@ -8,7 +8,7 @@ coord_tree(order = NULL, root = NULL)
 }
 \arguments{
 \item{order}{\code{"branchLength"}, \code{"input"}, \code{"ladderize"}
-or \code{"ladderizeReverse"}. See \code{tree_order} in
+or \code{"ladderizeReverse"}. See \code{rows} in
 \code{\link{msaview}}.}
 
 \item{root}{\code{"midpoint"}, or the outgroup's tip names.}
@@ -20,7 +20,7 @@ A layer to add to a viewer with \code{+}.
 \code{order = "ladderize"} is ggtree's \code{ladderize}, and
 \code{root} does what treeio's \code{root} and phytools'
 \code{midpoint.root} do to the tree before ggtree draws it. The rows of
-the alignment follow the tips.
+the alignment follow the tips. Writes the viewer's \code{rows$tree}.
 }
 \examples{
 \dontrun{

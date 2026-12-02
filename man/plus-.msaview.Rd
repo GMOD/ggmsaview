@@ -16,6 +16,7 @@
 \code{\link{geom_msa_features}}, \code{\link{geom_msa_bar}},
 \code{\link{geom_msa_point}}, \code{\link{geom_msa_text}},
 \code{\link{geom_msa_nodepoint}}, \code{\link{geom_msa_tiplab}},
+\code{\link{geom_msa_featurelab}},
 \code{\link{scale_residue_color}},
 \code{\link{scale_row_color}}, \code{\link{theme_msa}},
 \code{\link{coord_msa}}, \code{\link{coord_msa_row}},

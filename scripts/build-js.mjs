@@ -37,7 +37,15 @@ const { version } = JSON.parse(
 const commit = execFileSync('git', ['-C', jbm, 'rev-parse', 'HEAD'], {
   encoding: 'utf8',
 }).trim()
-const banner = `/* react-msaview ${version}, GMOD/JBrowseMSA ${commit}, built by scripts/build-js.mjs: do not edit */\n`
+// a commit past the release tag is a development build, which takes R's
+// development version so htmlwidgets caches it apart from the release
+const released = execFileSync('git', ['-C', jbm, 'tag', '--points-at', 'HEAD'], {
+  encoding: 'utf8',
+})
+  .split('\n')
+  .includes(`v${version}`)
+const label = released ? version : `${version}.9000`
+const banner = `/* react-msaview ${label}, GMOD/JBrowseMSA ${commit}, built by scripts/build-js.mjs: do not edit */\n`
 
 const widget = path.join(root, 'inst/htmlwidgets/lib/react-msaview.umd.js')
 fs.mkdirSync(path.dirname(widget), { recursive: true })
@@ -50,7 +58,7 @@ fs.writeFileSync(
   yaml,
   fs
     .readFileSync(yaml, 'utf8')
-    .replace(/^(\s*version:\s*)\S+/m, `$1${version}`),
+    .replace(/^(\s*version:\s*)\S+/m, `$1${label}`),
 )
 
 // the bridge imports the viewer's source as `@lib/...`; the model's few
@@ -104,7 +112,7 @@ if (!body) {
 const props = [...body[1].matchAll(/^ {2}(\w+)\??:/gm)].map(m => m[1])
 fs.writeFileSync(
   path.join(root, 'inst/msaviewer-props.json'),
-  `${JSON.stringify({ version, commit, props }, null, 2)}\n`,
+  `${JSON.stringify({ version: label, commit, props }, null, 2)}\n`,
 )
 
-console.log(`built react-msaview ${version} from ${commit.slice(0, 10)}`)
+console.log(`built react-msaview ${label} from ${commit.slice(0, 10)}`)

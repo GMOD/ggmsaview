@@ -8,7 +8,7 @@ geom_msa_strip(
   field,
   range = NULL,
   width = NULL,
-  header = NULL,
+  name = NULL,
   title = NULL,
   domain = NULL,
   type = NULL,
@@ -18,6 +18,10 @@ geom_msa_strip(
   domain_quantile = NULL,
   reverse = NULL,
   labels = NULL,
+  unknown = NULL,
+  invalid = NULL,
+  invalid_label = NULL,
+  header = NULL,
   missing_label = NULL
 )
 }
@@ -30,7 +34,7 @@ geom_msa_strip(
 
 \item{width}{The column's width in pixels. Default: the row height.}
 
-\item{header}{The name drawn above the column. Default: the field.}
+\item{name}{The name drawn above the column. Default: the field.}
 
 \item{title}{The legend's title. Default: the field.}
 
@@ -52,10 +56,21 @@ ramp such as \code{"redblue"}.}
 \item{reverse}{\code{TRUE} turns the ramp round.}
 
 \item{labels}{The legend's name for each \code{domain} value of an ordinal
-or identity scale, or for each interval of a threshold scale, in order.}
+or identity scale, or for each interval of a threshold scale, in order:
+the scale's \code{names}.}
 
-\item{missing_label}{The legend's name for the grey a record with no value,
-or one that is no number, draws in.}
+\item{unknown}{The color of a value an ordinal \code{domain} leaves out,
+\code{""} for the plain mark.}
+
+\item{invalid}{The color of a record with no value, or a value that is no
+number on a ramp. Default: grey.}
+
+\item{invalid_label}{The legend's name for the records \code{invalid}
+colors.}
+
+\item{header}{Deprecated: the 11.x name of \code{name}.}
+
+\item{missing_label}{Deprecated: the 11.x name of \code{invalid_label}.}
 }
 \value{
 A layer to add to a viewer with \code{+}.
@@ -63,13 +78,13 @@ A layer to add to a viewer with \code{+}.
 \description{
 Draws one cell per alignment row between the tree and the alignment, colored
 by a field of \code{\link{geom_msa_rowdata}}'s table, which is ggtree's
-\code{gheatmap}. Eight of these make the tip-aligned matrix a surveillance
-figure puts beside its phylogeny.
+\code{gheatmap}: the viewer's \code{rect} row panel. Eight of these make
+the tip-aligned matrix a surveillance figure puts beside its phylogeny.
 }
 \details{
 The scale takes the arguments \code{\link{scale_row_color}} takes, so a
 numeric field such as a collection year draws on a ramp with
-\code{type = "linear"}. Strips declaring the same scale and \code{title},
+\code{type = "linear"}. Rects declaring the same scale and \code{title},
 such as eight segment columns over one set of lineage colors, share one
 scale over every value their fields take, and one legend.
 }
@@ -78,7 +93,7 @@ scale over every value their fields take, and one legend.
 msaview(msa = "h5.aln", tree = "h5.nh") +
   geom_msa_rowdata(segments) +
   geom_msa_strip("HA", range = "set1", width = 12) +
-  geom_msa_strip("NA", header = "NA segment") +
+  geom_msa_strip("NA", name = "NA segment") +
   geom_msa_strip("year", type = "linear", range = "viridis")
 }
 }

@@ -68,56 +68,91 @@ test_that("msaview creates htmlwidget", {
   expect_s3_class(w, "htmlwidget")
 })
 
-residue_color_json <- function(color) {
-  w <- msaview(msa = ">s1\nACGT", residue_color = color)
-  as.character(jsonlite::toJSON(w$x$props$residueColor, auto_unbox = TRUE))
+residues_json <- function(residues) {
+  w <- msaview(msa = ">s1\nACGT", residues = residues)
+  as.character(jsonlite::toJSON(w$x$props$residues, auto_unbox = TRUE))
 }
 
-test_that("a scheme name is the scale of residue_color", {
-  expect_equal(residue_color_json("clustal"), '{"scale":{"scheme":"clustal"}}')
+test_that("a scheme name is the scale of the cells' fill", {
+  expect_equal(residues_json("clustal"),
+               '{"encoding":{"fill":{"scale":{"scheme":"clustal"}}}}')
 })
 
 test_that("a named color vector reaches the viewer as domain and range", {
   expect_equal(
-    residue_color_json(c(K = "#1f77b4", R = "#1f77b4")),
-    '{"scale":{"domain":["K","R"],"range":["#1f77b4","#1f77b4"]}}'
+    residues_json(c(K = "#1f77b4", R = "#1f77b4")),
+    '{"encoding":{"fill":{"scale":{"domain":["K","R"],"range":["#1f77b4","#1f77b4"]}}}}'
   )
   expect_equal(
-    residue_color_json(list(K = "#1f77b4")),
-    '{"scale":{"domain":["K"],"range":["#1f77b4"]}}'
+    residues_json(list(K = "#1f77b4")),
+    '{"encoding":{"fill":{"scale":{"domain":["K"],"range":["#1f77b4"]}}}}'
   )
 })
 
-test_that("residue_color takes the whole object, its scale in any spelling", {
+test_that("residues takes the whole part, each scale in any spelling", {
   expect_equal(
-    residue_color_json(list(channel = "color", field = "residue",
-                            scale = "clustal")),
-    '{"channel":"color","field":"residue","scale":{"scheme":"clustal"}}'
+    residues_json(list(encoding = list(
+      fill = list(field = "letter", scale = "clustal"),
+      color = list(scale = c(K = "#1f77b4"))
+    ), letters = list(show = FALSE))),
+    paste0('{"encoding":{"fill":{"field":"letter","scale":{"scheme":"clustal"}},',
+           '"color":{"scale":{"domain":["K"],"range":["#1f77b4"]}}},',
+           '"letters":{"show":false}}')
   )
+  expect_equal(residues_json(list(encoding = list(color = list()))),
+               '{"encoding":{"color":{}}}')
+  expect_error(residues_json(list(encoding = list(fill = list(field = "residue")))),
+               "'letter' or 'feature'")
+})
+
+test_that("the 11.x residue_color lifts into residues, with a warning", {
+  lifted <- function(color) {
+    expect_warning(w <- msaview(msa = ">s1\nACGT", residue_color = color),
+                        "residue_color is deprecated")
+    as.character(jsonlite::toJSON(w$x$props$residues, auto_unbox = TRUE))
+  }
+  expect_equal(lifted("clustal"),
+               '{"encoding":{"fill":{"scale":{"scheme":"clustal"}}}}')
   expect_equal(
-    residue_color_json(list(scale = c(K = "#1f77b4"))),
-    '{"scale":{"domain":["K"],"range":["#1f77b4"]}}'
+    lifted(list(channel = "fill", field = "residue", scale = "clustal")),
+    '{"encoding":{"fill":{"field":"letter","scale":{"scheme":"clustal"}}}}'
   )
-  expect_equal(
-    residue_color_json(list(scale = list(domain = "K", range = "#1f77b4"))),
-    '{"scale":{"domain":["K"],"range":["#1f77b4"]}}'
-  )
-  expect_equal(
-    residue_color_json(list(channel = "color")),
-    '{"channel":"color"}'
+  expect_equal(lifted(list(channel = "color", field = "residue",
+                           scale = "clustal")),
+               '{"encoding":{"color":{"scale":{"scheme":"clustal"}}}}')
+  expect_equal(lifted(list(channel = "color")), '{"encoding":{"color":{}}}')
+  expect_warning(residues_json(list(field = "feature")),
+                 "residues = list(channel", fixed = TRUE)
+  expect_error(
+    suppressWarnings(msaview(msa = ">s1\nACGT",
+                             residue_color = list(channel = "background"))),
+    "residue_color's channel must be 'fill' or 'color'"
   )
 })
 
 test_that("an unnamed vector of colors is not a residue color", {
-  expect_error(msaview(msa = ">s1\nACGT", residue_color = c("red", "blue")),
+  expect_error(msaview(msa = ">s1\nACGT", residues = c("red", "blue")),
                "named vector of colors")
 })
 
-test_that("msaview passes show_branch_len to the props", {
-  w <- msaview(msa = ">s1\nACGT", show_branch_len = FALSE)
-  expect_false(w$x$props$showBranchLen)
+test_that("the retired tree arguments write branches and rows, with a warning", {
+  expect_warning(w <- msaview(msa = ">s1\nACGT", show_branch_len = FALSE),
+                      "branches$lengths", fixed = TRUE)
+  expect_false(w$x$props$branches$lengths)
+  expect_warning(w <- msaview(msa = ">s1\nACGT", draw_tree = FALSE),
+                      "branches$show", fixed = TRUE)
+  expect_false(w$x$props$branches$show)
+  expect_warning(w <- msaview(msa = ">s1\nACGT", tree_order = "input"),
+                      "rows$tree$order", fixed = TRUE)
+  expect_equal(w$x$props$rows$tree$order, "input")
+  expect_warning(w <- msaview(msa = ">s1\nACGT", tree_root = "midpoint"),
+                      "rows$tree$root", fixed = TRUE)
+  expect_equal(w$x$props$rows$tree$root, "midpoint")
+  explicit <- suppressWarnings(msaview(
+    msa = ">s1\nACGT", branches = list(lengths = TRUE), show_branch_len = FALSE
+  ))
+  expect_true(explicit$x$props$branches$lengths)
 })
-
 test_that("msaview with named vector + ape tree", {
   skip_if_not_installed("ape")
   tree <- ape::rtree(3)
@@ -211,8 +246,8 @@ test_that("an absent gff is absent from the props, not null", {
   # rejects as a value for an optional string
   w <- msaview(msa = ">s1\nACGT")
   expect_false("gff" %in% names(w$x$props))
-  expect_false("residueColor" %in% names(w$x$props))
-  expect_false("showBranchLen" %in% names(w$x$props))
+  expect_false("residues" %in% names(w$x$props))
+  expect_false("branches" %in% names(w$x$props))
   expect_false("hideHeader" %in% names(w$x$props))
 })
 
@@ -271,7 +306,7 @@ test_that("convert_column_tracks handles NULL", {
 
 test_that("convert_column_tracks keeps a one-column values vector an array", {
   tracks <- ggmsaview:::convert_column_tracks(list(
-    list(id = "t", name = "T", kind = "bar", values = 0.5)
+    list(id = "t", name = "T", mark = "bar", values = 0.5)
   ))
   json <- jsonlite::toJSON(tracks, auto_unbox = TRUE)
   expect_match(as.character(json), '"values":[0.5]', fixed = TRUE)
@@ -279,11 +314,12 @@ test_that("convert_column_tracks keeps a one-column values vector an array", {
 
 test_that("convert_column_tracks keeps a one-letter scale an array", {
   tracks <- ggmsaview:::convert_column_tracks(list(
-    list(id = "f", name = "F", kind = "text", data = "12",
+    list(id = "f", name = "F", mark = "text", values = "12",
          encoding = list(color = list(scale = list(domain = "1",
                                                    range = "#aaa"))))
   ))
   json <- as.character(jsonlite::toJSON(tracks, auto_unbox = TRUE))
+  expect_match(json, '"values":"12"', fixed = TRUE)
   expect_match(
     json, '"encoding":{"color":{"scale":{"domain":["1"],"range":["#aaa"]}}}',
     fixed = TRUE
@@ -292,7 +328,7 @@ test_that("convert_column_tracks keeps a one-letter scale an array", {
 
 test_that("convert_column_tracks takes arcs as a data frame", {
   tracks <- ggmsaview:::convert_column_tracks(list(
-    list(id = "s", name = "S", kind = "arc", row = "Human",
+    list(id = "s", name = "S", mark = "link", row = "Human",
          arcs = data.frame(start = c(31, 43), end = c(96, 109)))
   ))
   json <- as.character(jsonlite::toJSON(tracks, auto_unbox = TRUE))
@@ -302,7 +338,7 @@ test_that("convert_column_tracks takes arcs as a data frame", {
 
 test_that("convert_column_tracks keeps a single arc an array", {
   tracks <- ggmsaview:::convert_column_tracks(list(
-    list(id = "s", name = "S", kind = "arc",
+    list(id = "s", name = "S", mark = "link",
          arcs = list(list(start = 1, end = 10, color = "#b8860b")))
   ))
   json <- as.character(jsonlite::toJSON(tracks, auto_unbox = TRUE))
@@ -312,7 +348,7 @@ test_that("convert_column_tracks keeps a single arc an array", {
 
 test_that("an arc's value travels, and an NA leaves its field out", {
   tracks <- ggmsaview:::convert_column_tracks(list(
-    list(id = "s", name = "S", kind = "arc",
+    list(id = "s", name = "S", mark = "link",
          arcs = data.frame(start = c(1, 2), end = c(5, 6), value = c(0.9, NA),
                            color = c(NA, "#b8860b")))
   ))
@@ -327,7 +363,7 @@ test_that("an arc's value travels, and an NA leaves its field out", {
 test_that("a bar track's height scale takes linear or log", {
   expect_error(
     ggmsaview:::convert_column_tracks(list(
-      list(id = "t", name = "T", kind = "bar", values = 1,
+      list(id = "t", name = "T", mark = "bar", values = 1,
            encoding = list(y = list(scale = list(type = "threshold"))))
     )),
     "'linear' or 'log'"
@@ -337,28 +373,61 @@ test_that("a bar track's height scale takes linear or log", {
 test_that("convert_column_tracks rejects an arc without an end", {
   expect_error(
     ggmsaview:::convert_column_tracks(list(
-      list(id = "s", name = "S", kind = "arc", arcs = list(list(start = 1)))
+      list(id = "s", name = "S", mark = "link", arcs = list(list(start = 1)))
     )),
     "missing 'end'"
   )
 })
 
-test_that("convert_column_tracks rejects an unknown kind", {
+test_that("convert_column_tracks rejects an unknown mark", {
   expect_error(
     ggmsaview:::convert_column_tracks(list(
-      list(id = "t", name = "T", kind = "line")
+      list(id = "t", name = "T", mark = "line")
     )),
-    "must be one of 'bar', 'strip', 'text', 'arc', 'features'"
+    "must be 'bar' or 'rect' or 'text' or 'link' or 'features'"
   )
 })
 
-test_that("convert_column_tracks rejects a track without a kind", {
+test_that("convert_column_tracks rejects a track without a mark", {
   expect_error(
     ggmsaview:::convert_column_tracks(list(list(id = "t", name = "T"))),
-    "missing 'kind'"
+    "missing 'mark'"
   )
 })
 
+test_that("an 11.x column track lifts into the 12.0 spelling, with warnings", {
+  tracks <- suppressWarnings(ggmsaview:::convert_column_tracks(list(
+    list(id = "s", name = "S", kind = "strip", values = c(1, 2)),
+    list(id = "a", name = "A", kind = "arc",
+         arcs = list(list(start = 1, end = 2))),
+    list(id = "f", name = "F", kind = "text", data = "12"),
+    list(id = "g", name = "G", kind = "features", position = "identity",
+         features = list(list(start = 1, end = 2, type = "helix")),
+         encoding = list(fill = list(field = "type")))
+  )))
+  expect_equal(vapply(tracks, function(t) t$mark, ""),
+               c("rect", "link", "text", "features"))
+  expect_equal(tracks[[3]]$values, "12")
+  expect_null(tracks[[3]]$data)
+  expect_equal(tracks[[4]]$position, "pile")
+  expect_equal(tracks[[4]]$encoding$color$field, "type")
+  expect_warning(
+    ggmsaview:::convert_column_tracks(list(list(id = "t", name = "T",
+                                                kind = "bar", values = 1))),
+    "kind is deprecated"
+  )
+})
+
+test_that("a bare color is shorthand for the track's one color", {
+  tracks <- ggmsaview:::convert_column_tracks(list(
+    list(id = "t", name = "T", mark = "bar", values = 1, color = "#4e79a7"),
+    list(id = "u", name = "U", mark = "bar", values = 1, color = "#4e79a7",
+         encoding = list(color = list(value = "#e15759")))
+  ))
+  expect_equal(tracks[[1]]$encoding$color, list(value = "#4e79a7"))
+  expect_null(tracks[[1]]$color)
+  expect_equal(tracks[[2]]$encoding$color, list(value = "#e15759"))
+})
 test_that("convert_highlights drops list names", {
   # Map() over a named vector names its result, a named list serializes as a
   # JSON object, and the viewer iterates the array it expects
@@ -377,7 +446,7 @@ test_that("convert_highlights drops list names", {
 
 test_that("convert_column_tracks drops list names", {
   tracks <- list(
-    entropy = list(id = "e", name = "E", kind = "bar", values = c(1, 2))
+    entropy = list(id = "e", name = "E", mark = "bar", values = c(1, 2))
   )
   json <- as.character(jsonlite::toJSON(
     ggmsaview:::convert_column_tracks(tracks),
@@ -399,10 +468,10 @@ test_that("convert_residue_mappings drops list names", {
 
 test_that("a features column track takes its spans as a list of lists", {
   tracks <- ggmsaview:::convert_column_tracks(list(list(
-    id = "ss", name = "SS", kind = "features",
+    id = "ss", name = "SS", mark = "features",
     features = list(list(start = 1, end = 4, type = "helix")),
-    encoding = list(fill = list(field = "type", scale = list(domain = "helix",
-                                                             range = "#e15759")),
+    encoding = list(color = list(field = "type", scale = list(domain = "helix",
+                                                              range = "#e15759")),
                     text = list(field = "type"))
   )))
   json <- as.character(ggmsaview:::props_json(tracks))
@@ -413,43 +482,98 @@ test_that("a features column track takes its spans as a list of lists", {
   expect_match(json, '"text":{"field":"type"}', fixed = TRUE)
 })
 
-test_that("a features column track's fill needs a field", {
+test_that("a features column track's color needs a field or a value", {
   expect_error(
     ggmsaview:::convert_column_tracks(list(list(
-      id = "ss", name = "SS", kind = "features",
+      id = "ss", name = "SS", mark = "features",
       features = list(list(start = 1, end = 2)),
-      encoding = list(fill = list(scale = list(scheme = "set1")))
+      encoding = list(color = list(scale = list(scheme = "set1")))
     ))),
     "missing 'field'"
   )
 })
 
-test_that("a raw row transform keeps its arrays and writes open ends as null", {
-  transform <- ggmsaview:::convert_row_transform(list(
+test_that("raw rows keep their arrays and write open ends as null", {
+  rows <- ggmsaview:::convert_rows(list(
     filter = list(list(field = "year", range = list(2010, NULL)),
                   list(field = "host", oneOf = factor("wild"))),
-    sort = list(list(field = "year", order = "descending")),
-    facet = list(field = "host", sort = "wild")
+    sort = list("Homo sapiens", list(field = "year", order = "descending")),
+    color = list(field = "host"),
+    tree = list(order = "input", root = "Mouse")
   ))
   expect_equal(
-    as.character(ggmsaview:::props_json(transform)),
+    as.character(ggmsaview:::props_json(rows)),
     paste0(
       '{"filter":[{"field":"year","range":[2010,null]},',
       '{"field":"host","oneOf":["wild"]}],',
-      '"sort":[{"field":"year","order":"descending"}],',
-      '"facet":{"field":"host","sort":["wild"]}}'
+      '"sort":["Homo_sapiens",{"field":"year","order":"descending"}],',
+      '"color":{"field":"host"},',
+      '"tree":{"order":"input","root":{"outgroup":["Mouse"]}}}'
     )
   )
 })
 
-test_that("a raw row transform names its fields", {
-  expect_error(ggmsaview:::convert_row_transform(list(facet = list(sort = "a"))),
+test_that("raw rows and facet name their fields", {
+  expect_error(ggmsaview:::convert_row_facet(list(sort = "a")),
                "needs a 'field'")
+  expect_equal(ggmsaview:::convert_row_facet("host"), "host")
   expect_error(
-    ggmsaview:::convert_row_transform(list(sort = list(list(field = "a",
-                                                            order = "up")))),
+    ggmsaview:::convert_rows(list(sort = list(list(field = "a",
+                                                   order = "up")))),
     "ascending"
   )
+  expect_error(ggmsaview:::convert_rows(list(group = "x")), "'filter'")
+})
+
+test_that("the 11.x row_transform lifts into rows and facet, with a warning", {
+  expect_warning(w <-
+    msaview(msa = ">s1\nACGT", row_transform = list(
+      filter = list(list(field = "host", oneOf = "duck")),
+      sort = list(list(field = "year")),
+      facet = list(field = "host")
+    )),
+    "row_transform is deprecated"
+  )
+  expect_equal(w$x$props$rows$filter[[1]]$field, "host")
+  expect_equal(w$x$props$rows$sort[[1]]$field, "year")
+  expect_equal(w$x$props$facet$field, "host")
+  expect_false("rowTransform" %in% names(w$x$props))
+})
+
+test_that("the 11.x encodings lift into the parts, the first of a channel read", {
+  expect_warning(w <-
+    msaview(msa = ">s1\nACGT", encodings = list(
+      list(channel = "tipLabel", field = "clade", scale = list(scheme = "set1")),
+      list(channel = "tipLabel", field = "host"),
+      list(channel = "rowLabel", field = "strain"),
+      list(channel = "rowTint", field = "host"),
+      list(channel = "branch", field = "clade"),
+      list(channel = "nodePoint", field = "support"),
+      list(channel = "featureFill", field = "gene"),
+      list(channel = "featureLabel", field = "Name")
+    )),
+    "encodings is deprecated"
+  )
+  props <- w$x$props
+  expect_equal(props$labels$encoding$color$field, "clade")
+  expect_equal(props$labels$encoding$text, list(field = "strain"))
+  expect_equal(props$rows$color$field, "host")
+  expect_equal(props$branches$encoding$color$field, "clade")
+  expect_equal(props$nodes$encoding$color$field, "support")
+  expect_equal(props$encoding$color$field, "gene")
+  expect_equal(props$encoding$text, list(field = "Name"))
+  expect_false("encodings" %in% names(props))
+})
+
+test_that("an 11.x legend's labels and missingLabel move, with warnings", {
+  color <- suppressWarnings(ggmsaview:::convert_color(list(
+    field = "clade", scale = list(domain = "a"),
+    legend = list(title = "t", labels = "A", missingLabel = "none")
+  )))
+  expect_equal(as.character(color$scale$names), "A")
+  expect_equal(color$legend, list(title = "t", invalid = "none"))
+  expect_warning(ggmsaview:::convert_color(list(legend = list(labels = "A"))),
+                 "scale$names", fixed = TRUE)
 })
 
 test_that("a raw color object keeps a domain apart from domainMax", {

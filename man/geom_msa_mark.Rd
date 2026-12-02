@@ -7,10 +7,10 @@
 geom_msa_mark(
   filter = NULL,
   fill = NULL,
-  color = NULL,
   label = NULL,
   height = NULL,
   band = NULL,
+  position = NULL,
   range = NULL,
   domain = NULL,
   title = NULL,
@@ -21,20 +21,24 @@ geom_msa_mark(
   domain_quantile = NULL,
   reverse = NULL,
   labels = NULL,
+  unknown = NULL,
+  invalid = NULL,
+  invalid_label = NULL,
+  color = NULL,
   missing_label = NULL
 )
 }
 \arguments{
 \item{filter}{The features to draw. A named list, such as
 \code{list(type = "exon")}, keeps a feature whose field takes one of the
-values, compared as strings; an unnamed member
-\code{list(field =, range = c(min, max))} keeps one whose number lies in
-the range, \code{NA} for an open end. A feature is drawn when it passes
-every test. NULL draws every feature.}
+values, compared as strings; an unnamed member is a field predicate as
+\code{\link{filter_msa_rows}} writes it, such as
+\code{list(field = "qual", range = c(30, NA))}, \code{NA} for an open
+end. A feature is drawn when it passes every test. NULL draws every
+feature.}
 
-\item{fill}{The feature field to color the spans by.}
-
-\item{color}{One color for every span, in place of \code{fill}.}
+\item{fill}{The feature field to color the spans by, or with \code{I()}
+one color for every span.}
 
 \item{label}{The feature field drawn inside each span.}
 
@@ -42,6 +46,9 @@ every test. NULL draws every feature.}
 
 \item{band}{The spans' height as a fraction of the row height, above 0 and
 at most 1.}
+
+\item{position}{\code{"overlap"} (the default) draws each span over the
+row, and \code{"pile"} packs overlapping spans into sub-rows.}
 
 \item{range}{A palette name, or a vector of colors, for \code{fill}. A
 named vector colors the values it names, its names read as
@@ -67,10 +74,22 @@ ramp such as \code{"redblue"}.}
 \item{reverse}{\code{TRUE} turns the ramp round.}
 
 \item{labels}{The legend's name for each \code{domain} value of an ordinal
-or identity scale, or for each interval of a threshold scale, in order.}
+or identity scale, or for each interval of a threshold scale, in order:
+the scale's \code{names}.}
 
-\item{missing_label}{The legend's name for the grey a record with no value,
-or one that is no number, draws in.}
+\item{unknown}{The color of a value an ordinal \code{domain} leaves out,
+\code{""} for the plain mark.}
+
+\item{invalid}{The color of a record with no value, or a value that is no
+number on a ramp. Default: grey.}
+
+\item{invalid_label}{The legend's name for the records \code{invalid}
+colors.}
+
+\item{color}{Deprecated: one color for every span, now
+\code{fill = I(color)}.}
+
+\item{missing_label}{Deprecated: the 11.x name of \code{invalid_label}.}
 }
 \value{
 A layer to add to a viewer with \code{+}.
@@ -92,13 +111,16 @@ shorter mark is a bar at the foot of the row, which the viewer parts from
 the residue colors by a strip of the background. With neither \code{height} nor
 \code{band} the mark follows the \code{field} of
 \code{\link{scale_residue_color}}: as tall as the row under
-\code{"feature"}, the default, and a bar under \code{"residue"}.
+\code{"feature"}, the default, and a bar under \code{"letter"}.
+\code{position = "pile"} packs overlapping spans into sub-rows instead,
+and reads no height.
 
 \code{fill} names a field the spans are colored by, through a scale taking
 the arguments \code{\link{scale_row_color}} takes, and the mark lists its
-legend. Without \code{fill} or \code{color} a span takes the
-\code{featureFill} encoding's color, else its name's color in the domain
-palette, and a feature's own GFF \code{color=} wins over each.
+legend; \code{fill = I("#bbbbbb")} paints every span one color. Without
+\code{fill} a span takes the color \code{\link{scale_row_color}} gives
+the features (\code{channel = "features"}), else its name's color in the
+domain palette, and a feature's own GFF \code{color=} wins over each.
 \code{\link{msaview_plot}} keys one fill scale per alignment, so the first
 mark with a legend keys its spans and the others draw in their colors
 without one.
@@ -111,11 +133,11 @@ calls <- data.frame(
   probability = c(NA, 94, 12)
 )
 msaview(msa = "reads.fa", gff = calls, relative_to = "ref") +
-  scale_residue_color("jbrowse_dna", field = "residue") +
+  scale_residue_color("jbrowse_dna", field = "letter") +
   geom_msa_mark(list(type = "modified_base"), fill = "probability",
                 type = "linear", domain_min = 0, domain_max = 100,
                 range = c("#0000ff", "#ff0000"), band = 1,
                 title = "modification \%") +
-  geom_msa_mark(list(type = "exon"), height = 3)
+  geom_msa_mark(list(type = "exon"), fill = I("#888888"), height = 3)
 }
 }

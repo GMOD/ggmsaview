@@ -10,7 +10,8 @@ geom_msa_clade(
   range = NULL,
   color = NULL,
   label = NULL,
-  mark = "highlight"
+  mark = NULL,
+  op = NULL
 )
 }
 \arguments{
@@ -20,29 +21,33 @@ geom_msa_clade(
 
 \item{range}{The first and last tip of a run, in display order.}
 
-\item{color}{A CSS color for the rectangle, or for a bracket's bar and
-label.}
+\item{color}{A CSS color for the band, or for a bracket's bar and label.}
 
 \item{label}{Text naming the clade, drawn by the bracket mark and by a
-highlight carrying one.}
+band carrying one.}
 
-\item{mark}{What to draw over the clade: \code{"highlight"},
-\code{"bracket"}, \code{"collapse"}, \code{"focus"} or
-\code{"rotate"}.}
+\item{mark}{What to draw over the clade: \code{"band"} or
+\code{"bracket"}. The 11.x \code{"highlight"}, \code{"collapse"},
+\code{"focus"} and \code{"rotate"} warn and read as \code{"band"} and as
+\code{op}.}
+
+\item{op}{What to do to the clade's node: \code{"collapse"},
+\code{"focus"} or \code{"rotate"}.}
 }
 \value{
 A layer to add to a viewer with \code{+}.
 }
 \description{
-\code{mark = "highlight"} fills the rows of a clade with a translucent
+\code{mark = "band"} fills the rows of a clade with a translucent
 rectangle, from the clade's common ancestor across the tree and the
 alignment, which is ggtree's \code{geom_hilight}.
 \code{mark = "bracket"} draws a bar beside the rows carrying
 \code{label}, which is \code{geom_cladelab}, or \code{geom_strip} over a
-\code{range}. \code{mark = "collapse"} and \code{mark = "focus"} open the
+\code{range}. \code{op = "collapse"} and \code{op = "focus"} open the
 viewer with the clade collapsed, or with the rest of the tree hidden.
-\code{mark = "rotate"} swaps the order of the clade's children, which is
-ggtree's \code{rotate}. All three need \code{mrca}.
+\code{op = "rotate"} swaps the order of the clade's children, which is
+ggtree's \code{rotate}. An \code{op} needs \code{mrca}, and draws no mark
+unless \code{mark} names one; with neither, the clade draws a band.
 }
 \details{
 \code{mrca} names tips whose most recent common ancestor is the clade, and
@@ -57,6 +62,8 @@ msaview(msa = "h5.aln", tree = "h5.nh") +
   geom_msa_clade(c("Gs/TW/TNC1/2015", "Ck/TW/a174/2015"), tips = 47,
                  color = "#fff3c4", label = "2.3.4.4 H5Nx") +
   geom_msa_clade(c("Gs/TW/TNC1/2015", "Ck/TW/a174/2015"), tips = 47,
-                 mark = "bracket", label = "2.3.4.4 H5Nx")
+                 mark = "bracket", label = "2.3.4.4 H5Nx") +
+  geom_msa_clade(c("Dk/VN/1/2005", "Ck/VN/2/2005"), tips = 12,
+                 op = "collapse")
 }
 }

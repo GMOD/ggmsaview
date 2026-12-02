@@ -4,32 +4,52 @@
 \alias{filter_msa_rows}
 \title{Keep the rows whose field passes a test}
 \usage{
-filter_msa_rows(field, values = NULL, range = NULL, missing = NULL)
+filter_msa_rows(
+  field,
+  values = NULL,
+  range = NULL,
+  equal = NULL,
+  lt = NULL,
+  lte = NULL,
+  gt = NULL,
+  gte = NULL,
+  valid = NULL,
+  missing = NULL
+)
 }
 \arguments{
 \item{field}{The field to test.}
 
-\item{values}{The values to keep, compared as strings, so \code{2015}
-matches \code{"2015"}.}
+\item{values}{The values to keep, the predicate's \code{oneOf}. A number
+compares as a number, so \code{2015} matches \code{"2015.0"}, and text
+as text.}
 
 \item{range}{The lowest and highest value to keep, inclusive. \code{NA}
 leaves an end open, as \code{c(2010, NA)}.}
 
-\item{missing}{\code{TRUE} keeps the rows with no value for the field,
-\code{FALSE} the rows with one. Written as the field predicate's
-\code{valid}.}
+\item{equal}{The one value to keep.}
+
+\item{lt, lte, gt, gte}{Bounds the value, read as a number, lies below, at
+or below, above, or at or above.}
+
+\item{valid}{\code{TRUE} keeps the rows with a value for the field,
+\code{FALSE} the rows with none.}
+
+\item{missing}{Deprecated: \code{missing = TRUE} is \code{valid = FALSE}.}
 }
 \value{
 A layer to add to a viewer with \code{+}.
 }
 \description{
-Keeps the rows whose \code{\link{geom_msa_rowdata}} field takes one of
-\code{values}, lies in \code{range}, or is missing or present as
-\code{missing} says, which is dplyr's \code{filter} over the row table.
-Each call adds a test, and a row stays when it passes every one, the tests
-of one call included. A row with no value for the field fails every test
-but \code{missing = TRUE}. With a tree, the viewer prunes the tree to the
-tips it keeps.
+Keeps the rows whose \code{\link{geom_msa_rowdata}} field passes a test,
+which is dplyr's \code{filter} over the row table: it takes one of
+\code{values} or equals \code{equal}, lies within the bounds or in
+\code{range}, or is present or missing as \code{valid} says. These are the
+members of the field predicate the viewer's \code{rows$filter} holds. Each
+call adds a test, and a row stays when it passes every one, the tests of
+one call included. A row with no value for the field fails every test but
+\code{valid = FALSE}. With a tree, the viewer prunes the tree to the tips
+it keeps.
 }
 \details{
 A filter keeping no row is not applied, and the viewer's header warns.
@@ -39,10 +59,10 @@ A filter keeping no row is not applied, and the viewer's header warns.
 msaview(msa = "h5.aln") +
   geom_msa_rowdata(isolates) +
   filter_msa_rows("host", values = c("duck", "goose")) +
-  filter_msa_rows("year", range = c(2010, NA))
+  filter_msa_rows("year", gte = 2010, lt = 2020)
 
 msaview(msa = "h5.aln") +
   geom_msa_rowdata(isolates) +
-  filter_msa_rows("year", missing = TRUE)
+  filter_msa_rows("year", valid = FALSE)
 }
 }

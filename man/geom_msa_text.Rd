@@ -8,7 +8,7 @@ geom_msa_text(
   field,
   color = NULL,
   width = NULL,
-  header = NULL,
+  name = NULL,
   range = NULL,
   domain = NULL,
   title = NULL,
@@ -19,6 +19,10 @@ geom_msa_text(
   domain_quantile = NULL,
   reverse = NULL,
   labels = NULL,
+  unknown = NULL,
+  invalid = NULL,
+  invalid_label = NULL,
+  header = NULL,
   missing_label = NULL
 )
 }
@@ -29,7 +33,7 @@ geom_msa_text(
 
 \item{width}{The panel's width in pixels. Default: 80.}
 
-\item{header}{The name drawn above the panel. Default: \code{field}.}
+\item{name}{The name drawn above the panel. Default: \code{field}.}
 
 \item{range}{The colors or palette name of the color scale, as
 \code{\link{scale_row_color}} takes them.}
@@ -54,10 +58,21 @@ ramp such as \code{"redblue"}.}
 \item{reverse}{\code{TRUE} turns the ramp round.}
 
 \item{labels}{The legend's name for each \code{domain} value of an ordinal
-or identity scale, or for each interval of a threshold scale, in order.}
+or identity scale, or for each interval of a threshold scale, in order:
+the scale's \code{names}.}
 
-\item{missing_label}{The legend's name for the grey a record with no value,
-or one that is no number, draws in.}
+\item{unknown}{The color of a value an ordinal \code{domain} leaves out,
+\code{""} for the plain mark.}
+
+\item{invalid}{The color of a record with no value, or a value that is no
+number on a ramp. Default: grey.}
+
+\item{invalid_label}{The legend's name for the records \code{invalid}
+colors.}
+
+\item{header}{Deprecated: the 11.x name of \code{name}.}
+
+\item{missing_label}{Deprecated: the 11.x name of \code{invalid_label}.}
 }
 \value{
 A layer to add to a viewer with \code{+}.
@@ -66,10 +81,10 @@ A layer to add to a viewer with \code{+}.
 Prints a \code{\link{geom_msa_rowdata}} field in a panel between the tree
 and the alignment, cut in the middle where it runs longer than the panel,
 which is ggtree's \code{geom_facet} with \code{geom_text}. \code{color}
-names a field each text is colored by, through a scale that takes the
-arguments \code{\link{scale_row_color}} takes; under
-\code{type = "identity"} each text draws in the color its field names.
-Without \code{color} the text draws in the theme's text color.
+names a field each text is colored by, as inside ggplot2's \code{aes()},
+through a scale that takes the arguments \code{\link{scale_row_color}}
+takes; under \code{type = "identity"} each text draws in the color its
+field names. Without \code{color} the text draws in the theme's text color.
 }
 \examples{
 \dontrun{

@@ -32,7 +32,7 @@ test_that("a features data frame, a highlight and a track name the same row", {
   expect_equal(as.character(highlights[[2]]$rows), c("Mus_musculus", "chr1_1-100"))
 
   tracks <- ggmsaview:::convert_column_tracks(list(
-    list(id = "t", name = "T", kind = "bar", values = c(1, 2), row = "Homo sapiens")
+    list(id = "t", name = "T", mark = "bar", values = c(1, 2), row = "Homo sapiens")
   ))
   expect_equal(tracks[[1]]$row, "Homo_sapiens")
 })

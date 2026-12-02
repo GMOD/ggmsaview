@@ -2,15 +2,15 @@
 % Please edit documentation in R/layers.R
 \name{geom_msa_track}
 \alias{geom_msa_track}
-\title{A track of your own numbers, text, arcs or spans}
+\title{A track of your own numbers, text, links or spans}
 \usage{
 geom_msa_track(
   data = NULL,
   name = NULL,
   id = NULL,
-  kind = "bar",
+  mark = "bar",
   value = "value",
-  text = NULL,
+  values = NULL,
   range = NULL,
   arcs = NULL,
   row = NULL,
@@ -28,24 +28,31 @@ geom_msa_track(
   domain_quantile = NULL,
   reverse = NULL,
   labels = NULL,
-  missing_label = NULL,
-  log = NULL
+  unknown = NULL,
+  invalid = NULL,
+  invalid_label = NULL,
+  log = NULL,
+  kind = NULL,
+  text = NULL,
+  missing_label = NULL
 )
 }
 \arguments{
 \item{data}{A data frame holding the values or the spans, a numeric vector
-of values, or NULL when \code{text} or \code{arcs} carries the track.}
+of values, a string of one character per column, or NULL when
+\code{values} or \code{arcs} carries the track.}
 
 \item{name}{The track's label, shown beside it.}
 
 \item{id}{A stable id for the track. Taken from \code{name} when absent.}
 
-\item{kind}{\code{"bar"}, \code{"strip"}, \code{"text"}, \code{"arc"} or
+\item{mark}{\code{"bar"}, \code{"rect"}, \code{"text"}, \code{"link"} or
 \code{"features"}.}
 
 \item{value}{The column of \code{data} holding the values.}
 
-\item{text}{One character per column, for a text track.}
+\item{values}{The values themselves: numbers, one per column, or for a
+text track a string of one character per column.}
 
 \item{range}{The colors or palette name of the track's color scale, as
 \code{\link{scale_row_color}} takes them. A named vector, such as
@@ -53,27 +60,28 @@ of values, or NULL when \code{text} or \code{arcs} carries the track.}
 its names read as \code{domain}. For a features track, the scale of
 \code{fill}.}
 
-\item{arcs}{Pairs joined by a curve, as a data frame with \code{start} and
-\code{end} columns and an optional \code{color} and \code{value}, the
-number the color scale reads.}
+\item{arcs}{Pairs a link joins by a curve, as a data frame with
+\code{start} and \code{end} columns and an optional \code{color} and
+\code{value}, the number the color scale reads.}
 
 \item{row}{A row name, indexing the values by that row's residues.}
 
 \item{domain_max}{For a bar track, the value drawn at full height, default
-1. For any other kind, the high end of a color ramp.}
+1. For any other mark, the high end of a color ramp.}
 
-\item{color}{The one color a bar, strip, text or arc track draws in when no
-scale argument is given, or the fill of every span the \code{fill} scale
-leaves uncolored.}
+\item{color}{The one color a bar, rect, text or link track draws in when
+no scale argument is given. These tracks color their own values, so
+\code{color} names no field.}
 
 \item{height}{The track's pixel height.}
 
-\item{fill}{The span field to fill a features track's spans by.}
+\item{fill}{The span field to color a features track's spans by, or with
+\code{I()} one color for every span, such as \code{I("#cccccc")}.}
 
 \item{label}{The span field drawn inside each span.}
 
 \item{position}{How a features track's overlapping spans share its height:
-\code{"identity"} (the default) packs them into lanes, and
+\code{"pile"} (the default) packs them into lanes, and
 \code{"strandpile"} puts forward spans above reverse ones.}
 
 \item{domain}{Field values in legend order, a threshold scale's cuts in
@@ -85,24 +93,37 @@ ascending order, or the colors an identity scale's legend lists.}
 \code{"threshold"} or \code{"identity"}.}
 
 \item{domain_min}{For a bar track, the value drawn at no height, default 0.
-For any other kind, the low end of a color ramp. Unset, the lowest value.}
+For any other mark, the low end of a color ramp. Unset, the lowest value.}
 
 \item{domain_mid}{The value a ramp's middle color marks, for a diverging
 ramp such as \code{"redblue"}.}
 
 \item{domain_quantile}{For a bar track, the quantile an unset end of a log
-height scale follows. For any other kind, the quantile an unset end of a
+height scale follows. For any other mark, the quantile an unset end of a
 color ramp follows.}
 
 \item{reverse}{\code{TRUE} turns the ramp round.}
 
 \item{labels}{The legend's name for each \code{domain} value of an ordinal
-or identity scale, or for each interval of a threshold scale, in order.}
+or identity scale, or for each interval of a threshold scale, in order:
+the scale's \code{names}.}
 
-\item{missing_label}{The legend's name for the grey a record with no value,
-or one that is no number, draws in.}
+\item{unknown}{The color of a value an ordinal \code{domain} leaves out,
+\code{""} for the plain mark.}
+
+\item{invalid}{The color of a record with no value, or a value that is no
+number on a ramp. Default: grey.}
+
+\item{invalid_label}{The legend's name for the records \code{invalid}
+colors.}
 
 \item{log}{\code{TRUE} draws a bar track's heights on a log scale.}
+
+\item{kind, text}{Deprecated: the 11.x names of \code{mark} and
+\code{values}. \code{kind = "strip"} and \code{"arc"} read as
+\code{"rect"} and \code{"link"}.}
+
+\item{missing_label}{Deprecated: the 11.x name of \code{invalid_label}.}
 }
 \value{
 A layer to add to a viewer with \code{+}.
@@ -110,18 +131,18 @@ A layer to add to a viewer with \code{+}.
 \description{
 Draws a track above the alignment, beside the conservation tracks the viewer
 computes. A data frame supplies the values from the column \code{value}
-names, and a numeric vector supplies them directly. \code{kind = "bar"}
-draws each value as a bar, and \code{kind = "strip"} as a cell the full
+names, and a numeric vector supplies them directly. \code{mark = "bar"}
+draws each value as a bar, and \code{mark = "rect"} as a cell the full
 track height, a heatmap row of a per-residue score such as pLDDT.
 }
 \details{
-A bar, strip, text or arc track colors its own values through a scale: a
-bar's or a strip's numbers, a text track's characters, or the
-\code{value} column of an arc data frame. The scale arguments
+A bar, rect, text or link track colors its own values through a scale: a
+bar's or a rect's numbers, a text track's characters, or the
+\code{value} column of a link data frame. The scale arguments
 \code{\link{scale_row_color}} takes describe it, and the track's
 \code{name} titles its legend unless \code{title} does. Without any of
-them a bar, text or arc track draws in \code{color}, and a strip colors
-each distinct value from the default palette. An arc's own \code{color}
+them a bar, text or link track draws in \code{color}, and a rect colors
+each distinct value from the default palette. A link's own \code{color}
 column wins over the scale.
 
 A bar's height reads its value through a linear scale from
@@ -129,9 +150,9 @@ A bar's height reads its value through a linear scale from
 \code{log = TRUE} a log scale whose unset ends follow the track's positive
 values, clipped at \code{domain_quantile}. On a bar track these three
 arguments set the height scale, and a color ramp's ends follow the values;
-on every other kind they set the color ramp's ends.
+on every other mark they set the color ramp's ends.
 
-\code{kind = "features"} draws spans with the mark
+\code{mark = "features"} draws spans with the mark
 \code{\link{geom_msa_features}} draws in each row: an arrow where a span
 has a \code{strand}, a box otherwise, labeled where the text fits. Its data
 frame has one span per row, with \code{start} and \code{end}, 1-based and
@@ -155,7 +176,7 @@ msaview(msa = "cds.aln") +
 
 plddt <- data.frame(value = c(96.2, 94.8, 71.3, 48.0, 33.5))
 msaview(msa = "insulin.aln") +
-  geom_msa_track(plddt, name = "pLDDT", kind = "strip", row = "Human",
+  geom_msa_track(plddt, name = "pLDDT", mark = "rect", row = "Human",
                  type = "threshold", domain = c(50, 70, 90),
                  range = c("#ff7d45", "#ffdb13", "#65cbf3", "#0053d6"),
                  labels = c("very low", "low", "confident", "very high"))
@@ -163,13 +184,13 @@ msaview(msa = "insulin.aln") +
 contacts <- data.frame(start = c(10, 40), end = c(120, 160),
                        value = c(0.9, 0.4))
 msaview(msa = "kinase.aln") +
-  geom_msa_track(name = "contacts", kind = "arc", arcs = contacts,
+  geom_msa_track(name = "contacts", mark = "link", arcs = contacts,
                  type = "linear", range = "viridis")
 
 ss <- data.frame(start = c(33, 48, 91), end = c(43, 50, 97),
                  type = c("helix", "strand", "helix"))
 msaview(msa = "insulin.aln") +
-  geom_msa_track(ss, name = "Secondary structure", kind = "features",
+  geom_msa_track(ss, name = "Secondary structure", mark = "features",
                  row = "Human", fill = "type", label = "type",
                  range = c(helix = "#e15759", strand = "#edc948"))
 }

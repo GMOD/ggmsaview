@@ -5,13 +5,13 @@
 \title{A column of gene arrows beside the tree}
 \usage{
 geom_msa_features(
-  x = "position",
+  coordinates = NULL,
   fill = NULL,
   label = NULL,
   range = NULL,
   align = NULL,
   width = NULL,
-  header = NULL,
+  name = NULL,
   domain = NULL,
   title = NULL,
   position = NULL,
@@ -22,13 +22,19 @@ geom_msa_features(
   domain_quantile = NULL,
   reverse = NULL,
   labels = NULL,
+  unknown = NULL,
+  invalid = NULL,
+  invalid_label = NULL,
+  x = NULL,
+  header = NULL,
   missing_label = NULL
 )
 }
 \arguments{
-\item{x}{\code{"position"} (default) or \code{"column"}.}
+\item{coordinates}{\code{"sequence"} (default) or \code{"alignment"}.}
 
-\item{fill}{The feature field to fill the spans by.}
+\item{fill}{The feature field to fill the spans by, or with \code{I()} one
+color.}
 
 \item{label}{The feature field drawn inside each span.}
 
@@ -40,7 +46,7 @@ named vector colors the values it names, its names read as
 
 \item{width}{The column's width in pixels. Default: 200.}
 
-\item{header}{The name drawn above the column.}
+\item{name}{The name drawn above the column.}
 
 \item{domain}{Values of \code{fill} in legend order, or a threshold
 scale's cuts.}
@@ -48,7 +54,7 @@ scale's cuts.}
 \item{title}{The legend's title. Default: the \code{fill} field.}
 
 \item{position}{How overlapping features share a row's height:
-\code{"identity"} (the default) packs them into lanes, and
+\code{"pile"} (the default) packs them into lanes, and
 \code{"strandpile"} puts forward features above reverse ones.}
 
 \item{type}{\code{"ordinal"} (the default), \code{"linear"}, \code{"log"},
@@ -66,37 +72,51 @@ ramp such as \code{"redblue"}.}
 \item{reverse}{\code{TRUE} turns the ramp round.}
 
 \item{labels}{The legend's name for each \code{domain} value of an ordinal
-or identity scale, or for each interval of a threshold scale, in order.}
+or identity scale, or for each interval of a threshold scale, in order:
+the scale's \code{names}.}
 
-\item{missing_label}{The legend's name for the grey a record with no value,
-or one that is no number, draws in.}
+\item{unknown}{The color of a value an ordinal \code{domain} leaves out,
+\code{""} for the plain mark.}
+
+\item{invalid}{The color of a record with no value, or a value that is no
+number on a ramp. Default: grey.}
+
+\item{invalid_label}{The legend's name for the records \code{invalid}
+colors.}
+
+\item{x, header}{Deprecated: the 11.x names of \code{coordinates}
+(\code{"position"} reads as \code{"sequence"} and \code{"column"} as
+\code{"alignment"}) and \code{name}.}
+
+\item{missing_label}{Deprecated: the 11.x name of \code{invalid_label}.}
 }
 \value{
 A layer to add to a viewer with \code{+}.
 }
 \description{
 Draws the spans a GFF carries in a panel of their own, one row per
-alignment row, as arrows where a feature has a strand. \code{x = "column"}
-draws them in the alignment's columns; \code{x = "position"} draws each row
-in its own residue positions on one linear scale, so a genome with no
-alignment has an x. With \code{align} the rows shift so that the named gene
-starts at one x, which is gggenes' \code{make_alignment_dummies}, and a row
-carrying no such gene keeps its own origin.
+alignment row, as arrows where a feature has a strand.
+\code{coordinates = "alignment"} draws them in the alignment's columns;
+\code{coordinates = "sequence"} draws each row in its own residue
+positions on one linear scale, so a genome with no alignment has an x.
+With \code{align} the rows shift so that the named gene starts at one x,
+which is gggenes' \code{make_alignment_dummies}, and a row carrying no
+such gene keeps its own origin.
 }
 \details{
 \code{fill} and \code{label} name fields of the features: an
 \code{Annotation} field (\code{name}, \code{accession},
 \code{featureType}) or a GFF attribute of column 9, such as \code{Name}.
 \code{fill} colors each arrow's body, as ggplot2 and gggenes'
-\code{fill} aesthetic does, and \code{label} is drawn inside it. Without
-\code{fill} the spans take the colors the alignment's overlay gives them.
-The \code{fill} scale takes the arguments \code{\link{scale_row_color}}
-takes.
+\code{fill} aesthetic does, or with \code{I()} paints every arrow one
+color, and \code{label} is drawn inside it. Without \code{fill} the spans
+take the colors the alignment's overlay gives them. The \code{fill} scale
+takes the arguments \code{\link{scale_row_color}} takes.
 }
 \examples{
 \dontrun{
 msaview(tree = "marker.nh", gff = "neighborhoods.gff") +
   geom_msa_features(fill = "Name", label = "Name", align = "genE",
-                    width = 320, header = "neighborhood")
+                    width = 320, name = "neighborhood")
 }
 }
