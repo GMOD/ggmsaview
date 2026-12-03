@@ -8,6 +8,8 @@
  *   in QuickJS to lay out a ggplot2 figure
  * - inst/msaviewer-props.json, the MSAViewer props test-props.R holds
  *   msaview() to
+ * - inst/schema/MSAViewerProps.{schema.json,md}, the JSON Schema and reference
+ *   react-msaview generates for those props, with each prop's type and doc
  *
  * Each file names the react-msaview version and the commit it was built from,
  * and the bundles are committed, so install_github() needs no build step.
@@ -114,5 +116,17 @@ fs.writeFileSync(
   path.join(root, 'inst/msaviewer-props.json'),
   `${JSON.stringify({ version: label, commit, props }, null, 2)}\n`,
 )
+
+const schemaDir = path.join(root, 'inst/schema')
+fs.mkdirSync(schemaDir, { recursive: true })
+for (const file of ['MSAViewerProps.schema.json', 'MSAViewerProps.md']) {
+  const from = path.join(lib, 'schema', file)
+  if (!fs.existsSync(from)) {
+    throw new Error(
+      `${from} not found: this react-msaview predates packages/lib/schema`,
+    )
+  }
+  fs.copyFileSync(from, path.join(schemaDir, file))
+}
 
 console.log(`built react-msaview ${label} from ${commit.slice(0, 10)}`)

@@ -51,3 +51,12 @@ test_that("the callbacks the widget turns into Shiny inputs are wired", {
 test_that("a prop left out of msaview() is still one MSAViewer has", {
   expect_equal(setdiff(names(not_exposed), viewer()$props), character(0))
 })
+
+test_that("the schema shipped beside the prop list covers every prop but the callbacks", {
+  file <- system.file("schema", "MSAViewerProps.schema.json",
+                      package = "ggmsaview")
+  skip_if(!nzchar(file), "scripts/build-js.mjs has not run")
+  schema <- jsonlite::fromJSON(file, simplifyVector = FALSE)
+  props <- viewer()$props
+  expect_setequal(names(schema$properties), props[!grepl("^on[A-Z]", props)])
+})
