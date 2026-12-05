@@ -710,12 +710,12 @@ row_transform_edits <- function(transform) {
   })
 }
 
-row_filter_tests <- c("equal", "oneOf", "lt", "lte", "gt", "gte", "range",
-                      "valid")
+row_filter_tests <- c("equal", "oneOf", "noneOf", "lt", "lte", "gt", "gte",
+                      "range", "valid")
 
-# jbrowse-components' field predicate, as react-msaview reads it: `oneOf`
-# stays an array at length one, and an NA end of `range` is JSON null, an open
-# end
+# jbrowse-components' field predicate, as react-msaview reads it: `oneOf` and
+# `noneOf` stay arrays at length one, and `range`, the R spelling of a pair of
+# bounds, becomes `gte` and `lte`, an NA end leaving that bound out
 convert_row_filter <- function(test, what = "a row filter") {
   test <- as.list(test)
   if (is.null(test$field)) stop(what, " needs a 'field'")
@@ -730,9 +730,11 @@ convert_row_filter <- function(test, what = "a row filter") {
     stop(what, " on '", test$field, "' needs a test: ",
          paste(row_filter_tests, collapse = ", "))
   }
-  if (!is.null(test$oneOf)) {
-    values <- unlist(test$oneOf)
-    test$oneOf <- I(if (is.factor(values)) as.character(values) else values)
+  for (member in c("oneOf", "noneOf")) {
+    if (!is.null(test[[member]])) {
+      values <- unlist(test[[member]])
+      test[[member]] <- I(if (is.factor(values)) as.character(values) else values)
+    }
   }
   if (!is.null(test$range)) {
     ends <- vapply(as.list(test$range), function(v) {
@@ -741,7 +743,15 @@ convert_row_filter <- function(test, what = "a row filter") {
     if (length(ends) != 2) {
       stop(what, "'s range is c(min, max), with NA for an open end")
     }
-    test$range <- I(ends)
+    if (!is.null(test$gte) || !is.null(test$lte)) {
+      stop(what, " on '", test$field, "' gives range beside gte or lte")
+    }
+    if (!is.na(ends[1])) test$gte <- ends[1]
+    if (!is.na(ends[2])) test$lte <- ends[2]
+    test$range <- NULL
+    if (length(setdiff(names(test), "field")) == 0) {
+      stop(what, " on '", test$field, "' has a range open at both ends")
+    }
   }
   test
 }
@@ -1082,7 +1092,8 @@ convert_selection <- function(selection) {
 
 # Each mark serializes as one JSON object, its `filter` an array of tests read
 # as a row filter's are, its `encoding.color` a color object or one color, and
-# `height` a number of pixels or `{band}`
+# `mark` the type alone, or a definition naming the spans' `height`, a number
+# of pixels or `{band}`
 convert_marks <- function(marks) {
   if (is.null(marks)) return(NULL)
   if (!is.list(marks)) {
@@ -1094,8 +1105,15 @@ convert_marks <- function(marks) {
 convert_mark <- function(mark) {
   what <- "a mark"
   mark <- lift_mark(as.list(mark), what)
-  mark$mark <- mark$mark %||% "features"
-  check_one_of(mark$mark, "a mark's mark", "features")
+  definition <- if (is.list(mark$mark)) mark$mark
+  type <- (if (is.list(mark$mark)) mark$mark$type else mark$mark) %||% "features"
+  check_one_of(type, "a mark's mark", "features")
+  if (!is.null(definition$height) && !is.null(mark$height)) {
+    stop("a mark's height is given inside its mark or beside it, not both")
+  }
+  height <- convert_mark_height(mark$height %||% definition$height)
+  mark$height <- NULL
+  mark$mark <- if (is.null(height)) type else list(type = type, height = height)
   check_one_of(mark$position, "a mark's position", c("overlap", "pile"))
   if (!is.null(mark$filter)) {
     mark$filter <- unname(lapply(mark$filter, convert_row_filter,
@@ -1108,7 +1126,6 @@ convert_mark <- function(mark) {
       what, c("color", "text")
     )
   }
-  mark$height <- convert_mark_height(mark$height)
   mark
 }
 

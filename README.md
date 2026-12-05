@@ -185,7 +185,7 @@ msaview(msa = "p53.aln", tree = "p53.nh") +
 | `scale_row_color()`     | colors the labels, the rows, the branches or the features by a field |
 | `scale_residue_color()` | the residue colors, the channel they paint, the field they read   |
 | `stat_msa_diff()`       | draws every row as its differences from one row                   |
-| `filter_msa_rows()`     | keeps the rows whose field takes some values or lies in a range   |
+| `filter_msa_rows()`     | keeps the rows whose field takes or avoids values, or a range     |
 | `arrange_msa_rows()`    | orders the rows by their fields, `desc()` for descending          |
 | `facet_msa_rows()`      | bands the rows by a field, each band labeled                      |
 | `coord_msa()`           | the span the viewer opens on                                      |

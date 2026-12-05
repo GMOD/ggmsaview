@@ -238,6 +238,18 @@ test_that("a mark layer and the marks argument build the same props", {
     '"filter":[{"field":"type","oneOf":["modified_base"]}]', fixed = TRUE
   )
   expect_match(json(composed), '"height":{"band":1}', fixed = TRUE)
+  expect_match(json(composed), '"mark":{"type":"features","height":3}',
+               fixed = TRUE)
+  expect_match(
+    json(msaview(msa = msa, marks = list(list(mark = list(
+      type = "features", height = 2))))),
+    '"mark":{"type":"features","height":2}', fixed = TRUE
+  )
+  expect_error(
+    msaview(msa = msa, marks = list(list(
+      mark = list(type = "features", height = 2), height = 3))),
+    "not both"
+  )
 })
 
 test_that("marks left unset draw the overlay, and an empty list draws none", {
@@ -258,7 +270,7 @@ test_that("a mark carries one color, a label and a range test", {
   expect_equal(old$append$marks[[1]]$encoding$color, list(value = "#bbbbbb"))
   expect_equal(mark$encoding$text$field, "Name")
   expect_match(as.character(htmlwidgets:::toJSON(mark$filter)),
-               '"range":[30,null]', fixed = TRUE)
+               '"gte":30', fixed = TRUE)
   expect_null(mark$height)
 })
 
@@ -758,7 +770,7 @@ test_that("the row layers merge into rows and facet", {
     as.character(props_json(w$x$props$rows)),
     paste0(
       '{"filter":[{"field":"host","oneOf":["duck","goose"]},',
-      '{"field":"year","range":[2010,null]}],',
+      '{"field":"year","gte":2010}],',
       '"sort":[{"field":"host"},{"field":"year","order":"descending"}]}'
     )
   )
@@ -784,7 +796,7 @@ test_that("the row layers add to the rows msaview() was given", {
   filters <- w$x$props$rows$filter
   expect_length(filters, 2)
   expect_match(as.character(props_json(filters)),
-               '[{"field":"host","oneOf":["duck"]},{"field":"year","range":[null,2020]}]',
+               '[{"field":"host","oneOf":["duck"]},{"field":"year","lte":2020}]',
                fixed = TRUE)
   expect_equal(w$x$props$rows$tree, list(order = "input"))
   expect_equal(w$x$props$rows$color, list(field = "host"))
@@ -802,8 +814,15 @@ test_that("a row filter takes the field predicate's tests", {
                '[{"field":"host","equal":"duck"}]')
   expect_equal(
     tests(filter_msa_rows("host", values = "duck", range = c(2010, NA))),
-    '[{"field":"host","oneOf":["duck"],"range":[2010,null]}]'
+    '[{"field":"host","oneOf":["duck"],"gte":2010}]'
   )
+  expect_equal(tests(filter_msa_rows("host", exclude = c("human", "pig"))),
+               '[{"field":"host","noneOf":["human","pig"]}]')
+  expect_equal(tests(filter_msa_rows("year", range = c(2010, 2020))),
+               '[{"field":"year","gte":2010,"lte":2020}]')
+  expect_error(filter_msa_rows("year", range = c(NA, NA)), "open at both ends")
+  expect_error(filter_msa_rows("year", range = c(1, 2), gte = 1),
+               "range beside gte or lte")
   expect_warning(layer <- filter_msa_rows("year", missing = TRUE),
                  "missing is deprecated")
   expect_equal(tests(layer), '[{"field":"year","valid":false}]')

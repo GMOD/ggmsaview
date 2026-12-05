@@ -504,7 +504,7 @@ test_that("raw rows keep their arrays and write open ends as null", {
   expect_equal(
     as.character(ggmsaview:::props_json(rows)),
     paste0(
-      '{"filter":[{"field":"year","range":[2010,null]},',
+      '{"filter":[{"field":"year","gte":2010},',
       '{"field":"host","oneOf":["wild"]}],',
       '"sort":["Homo_sapiens",{"field":"year","order":"descending"}],',
       '"color":{"field":"host"},',

@@ -14,7 +14,8 @@ filter_msa_rows(
   gt = NULL,
   gte = NULL,
   valid = NULL,
-  missing = NULL
+  missing = NULL,
+  exclude = NULL
 )
 }
 \arguments{
@@ -24,8 +25,9 @@ filter_msa_rows(
 compares as a number, so \code{2015} matches \code{"2015.0"}, and text
 as text.}
 
-\item{range}{The lowest and highest value to keep, inclusive. \code{NA}
-leaves an end open, as \code{c(2010, NA)}.}
+\item{range}{The lowest and highest value to keep, inclusive, written to the
+predicate as \code{gte} and \code{lte}. \code{NA} leaves an end open, as
+\code{c(2010, NA)}.}
 
 \item{equal}{The one value to keep.}
 
@@ -36,6 +38,9 @@ or below, above, or at or above.}
 \code{FALSE} the rows with none.}
 
 \item{missing}{Deprecated: \code{missing = TRUE} is \code{valid = FALSE}.}
+
+\item{exclude}{The values to leave out, the predicate's \code{noneOf}. A row
+with no value for the field passes.}
 }
 \value{
 A layer to add to a viewer with \code{+}.
@@ -43,7 +48,7 @@ A layer to add to a viewer with \code{+}.
 \description{
 Keeps the rows whose \code{\link{geom_msa_rowdata}} field passes a test,
 which is dplyr's \code{filter} over the row table: it takes one of
-\code{values} or equals \code{equal}, lies within the bounds or in
+\code{values}, none of \code{exclude}, or equals \code{equal}, lies within the bounds or in
 \code{range}, or is present or missing as \code{valid} says. These are the
 members of the field predicate the viewer's \code{rows$filter} holds. Each
 call adds a test, and a row stays when it passes every one, the tests of
@@ -58,6 +63,7 @@ A filter keeping no row is not applied, and the viewer's header warns.
 \dontrun{
 msaview(msa = "h5.aln") +
   geom_msa_rowdata(isolates) +
+  filter_msa_rows("host", exclude = "human") +
   filter_msa_rows("host", values = c("duck", "goose")) +
   filter_msa_rows("year", gte = 2010, lt = 2020)
 

@@ -1524,7 +1524,7 @@ stat_msa_diff <- function(row) {
 #'
 #' Keeps the rows whose \code{\link{geom_msa_rowdata}} field passes a test,
 #' which is dplyr's \code{filter} over the row table: it takes one of
-#' \code{values} or equals \code{equal}, lies within the bounds or in
+#' \code{values}, none of \code{exclude}, or equals \code{equal}, lies within the bounds or in
 #' \code{range}, or is present or missing as \code{valid} says. These are the
 #' members of the field predicate the viewer's \code{rows$filter} holds. Each
 #' call adds a test, and a row stays when it passes every one, the tests of
@@ -1538,20 +1538,24 @@ stat_msa_diff <- function(row) {
 #' @param values The values to keep, the predicate's \code{oneOf}. A number
 #'   compares as a number, so \code{2015} matches \code{"2015.0"}, and text
 #'   as text.
-#' @param range The lowest and highest value to keep, inclusive. \code{NA}
-#'   leaves an end open, as \code{c(2010, NA)}.
+#' @param range The lowest and highest value to keep, inclusive, written to the
+#'   predicate as \code{gte} and \code{lte}. \code{NA} leaves an end open, as
+#'   \code{c(2010, NA)}.
 #' @param equal The one value to keep.
 #' @param lt,lte,gt,gte Bounds the value, read as a number, lies below, at
 #'   or below, above, or at or above.
 #' @param valid \code{TRUE} keeps the rows with a value for the field,
 #'   \code{FALSE} the rows with none.
 #' @param missing Deprecated: \code{missing = TRUE} is \code{valid = FALSE}.
+#' @param exclude The values to leave out, the predicate's \code{noneOf}. A row
+#'   with no value for the field passes.
 #' @return A layer to add to a viewer with \code{+}.
 #'
 #' @examples
 #' \dontrun{
 #' msaview(msa = "h5.aln") +
 #'   geom_msa_rowdata(isolates) +
+#'   filter_msa_rows("host", exclude = "human") +
 #'   filter_msa_rows("host", values = c("duck", "goose")) +
 #'   filter_msa_rows("year", gte = 2010, lt = 2020)
 #'
@@ -1562,13 +1566,13 @@ stat_msa_diff <- function(row) {
 #' @export
 filter_msa_rows <- function(field, values = NULL, range = NULL, equal = NULL,
                             lt = NULL, lte = NULL, gt = NULL, gte = NULL,
-                            valid = NULL, missing = NULL) {
+                            valid = NULL, missing = NULL, exclude = NULL) {
   valid <- valid %||%
     if (!is.null(deprecated_arg(missing, "missing", "valid = !missing"))) {
       !isTRUE(missing)
     }
   test <- convert_row_filter(drop_null(list(
-    field = field, equal = equal, oneOf = values, lt = lt, lte = lte,
+    field = field, equal = equal, oneOf = values, noneOf = exclude, lt = lt, lte = lte,
     gt = gt, gte = gte, range = range, valid = valid
   )))
   msa_layer(update = list(rows.filter = append_at(c("rows", "filter"),
