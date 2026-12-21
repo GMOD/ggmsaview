@@ -13,7 +13,8 @@ figures.
 - **Layers:** compose with `+`, the way ggplot2 and ggtree add a geom
 
 ```r
-remotes::install_github("GMOD/ggmsaview")
+# install.packages("pak")
+pak::pak("GMOD/ggmsaview")
 ```
 
 ## Gallery
@@ -44,11 +45,12 @@ remotes::install_github("GMOD/ggmsaview")
 ## Installation
 
 ```r
-remotes::install_github("GMOD/ggmsaview")
+pak::pak("GMOD/ggmsaview")
 ```
 
 The package ships its JavaScript, so it installs with no Node. Only
-`msaview_save()` runs Node, through react-msaview-cli.
+`msaview_save()` runs Node, through react-msaview-cli. Rerunning `pak::pak()`
+takes the latest bundled viewer.
 
 For Bioconductor interop:
 

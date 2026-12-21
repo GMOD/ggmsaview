@@ -1,0 +1,84 @@
+name: Update bundled viewer
+
+# ggmsaview ships react-msaview as the bundles git tracks in inst/, so a
+# release reaches R users only once it is rebuilt. This takes each release as
+# it comes out: scripts/update-deps.sh clones the latest tag of GMOD/JBrowseMSA,
+# builds it and runs scripts/build-js.mjs against it, and the result is
+# committed to main once the checks of check.yml pass. A failing check leaves
+# main alone and fails the run, so the next run tries again.
+on:
+  schedule:
+    - cron: '29 6 * * *'
+  # a release can start a run at once, with a token that may dispatch to this
+  # repo: gh api repos/GMOD/ggmsaview/dispatches -f event_type=dependency-released
+  repository_dispatch:
+    types: [dependency-released]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'react-msaview version, latest by default'
+        required: false
+
+concurrency: update-deps
+
+jobs:
+  update:
+    name: Bundle the latest release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+        with:
+          version: 11
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.x
+      - name: Update
+        id: update
+        run: |
+          scripts/update-deps.sh "$INPUT_VERSION" > "$RUNNER_TEMP/changes.txt"
+          cat "$RUNNER_TEMP/changes.txt"
+          if [ -s "$RUNNER_TEMP/changes.txt" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+      - if: steps.update.outputs.changed
+        uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
+        with:
+          use-public-rspm: true
+      - if: steps.update.outputs.changed
+        uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
+        with:
+          extra-packages: any::rcmdcheck, any::roxygen2, any::pkgload
+      - if: steps.update.outputs.changed
+        name: Check NAMESPACE matches the roxygen tags
+        run: |
+          Rscript -e 'roxygen2::roxygenise(roclets = "namespace")'
+          git diff --exit-code -- NAMESPACE
+      # the new viewer's schema can change the props the gallery recipes use,
+      # so README.md and docs/gallery.md are checked here and left to a person
+      - if: steps.update.outputs.changed
+        name: Run the gallery recipes
+        run: |
+          Rscript scripts/gallery.R --check
+          git diff --exit-code -- README.md docs/gallery.md
+      - if: steps.update.outputs.changed
+        uses: r-lib/actions/check-r-package@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
+        with:
+          error-on: '"warning"'
+      - if: steps.update.outputs.changed
+        name: Commit to main
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add inst
+          git commit -m "Bundle $(cat "$RUNNER_TEMP/changes.txt")" -m "Rebuilt by scripts/update-deps.sh."
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
+        # Passed to this step alone, rather than left in .git/config by
+        # checkout, where the clone's installs, build-js.mjs and R CMD check
+        # above could read a token that pushes to main.
+        env:
+          GH_TOKEN: ${{ github.token }}

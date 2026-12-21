@@ -7,6 +7,45 @@ on:
   workflow_dispatch:
 
 jobs:
+  # inst/ names the react-msaview commit it was built from; building that
+  # commit again gives the same bytes, so a hand edit or a stale bundle fails
+  bundle:
+    name: Bundle rebuilds byte-for-byte
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+        with:
+          version: 11
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.x
+      - name: Build the recorded commit
+        run: |
+          commit=$(node -p "require('./inst/msaviewer-props.json').commit")
+          version=$(node -p "require('./inst/msaviewer-props.json').version")
+          git init -q "$RUNNER_TEMP/msa"
+          cd "$RUNNER_TEMP/msa"
+          git remote add origin https://github.com/GMOD/JBrowseMSA.git
+          git fetch -q --depth 1 origin "$commit"
+          # build-js.mjs labels a commit with no release tag as a development
+          # build, so a release's tag comes with it
+          case "$version" in
+            *.9000) ;;
+            *) git fetch -q --depth 1 origin "refs/tags/v$version:refs/tags/v$version" ;;
+          esac
+          git checkout -q "$commit"
+          pnpm install --frozen-lockfile
+          pnpm build
+          cd "$GITHUB_WORKSPACE"
+          JBROWSEMSA="$RUNNER_TEMP/msa" node scripts/build-js.mjs
+      - name: The tracked bundle is that commit's
+        run: git diff --exit-code inst
+
   check:
     runs-on: ubuntu-latest
     steps:

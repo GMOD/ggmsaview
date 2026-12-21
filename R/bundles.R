@@ -1,6 +1,6 @@
 bundle_hint <- paste0(
   "ggmsaview was installed without its JavaScript. Install it with ",
-  "remotes::install_github(\"GMOD/ggmsaview\"), or in a checkout run ",
+  "pak::pak(\"GMOD/ggmsaview\"), or in a checkout run ",
   "`node scripts/build-js.mjs` beside a built JBrowseMSA checkout."
 )
 

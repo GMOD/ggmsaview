@@ -12,7 +12,7 @@
  *   react-msaview generates for those props, with each prop's type and doc
  *
  * Each file names the react-msaview version and the commit it was built from,
- * and the bundles are committed, so install_github() needs no build step.
+ * and the bundles are committed, so pak::pak() needs no build step.
  */
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
