@@ -115,7 +115,7 @@ comment. A type name refers to a section under Types.
   false)
 - `hideHeader`: `boolean` — leave out the toolbar, for a page drawing its own
   controls
-- `theme`: `"light" | "dark" | ThemeOptions` — 'light' (default), 'dark', or MUI
+- `theme`: `"dark" | "light" | ThemeOptions` — 'light' (default), 'dark', or MUI
   theme options (palette, typography) merged over the JBrowse theme
 
 ## Types
@@ -153,9 +153,9 @@ that feature. Only `coordinates: "sequence"` reads it.
 
 ### BlobLocation
 
+- `blobId` (required): `string`
 - `locationType` (required): `"BlobLocation"`
 - `name` (required): `string`
-- `blobId` (required): `string`
 
 ### Branches
 
@@ -174,9 +174,10 @@ A clade of the tree, the mark drawn over it and the op applied to its node.
 the first and last tip of a run in display order, in either order. `tips` is the
 leaf count the producer measured, and a clade that resolves to a different count
 is dropped. `label` names the clade beside a bracket, and a band carrying one
-draws the label without the bar. An `op` needs the node an `mrca` names, so a
-`range` record takes only a `mark`. A record may carry both, which draws the
-mark over the clade the op changes. See docs/layers.md
+draws the label without the bar, and `labelDirection` says which way it reads.
+An `op` needs the node an `mrca` names, so a `range` record takes only a `mark`.
+A record may carry both, which draws the mark over the clade the op changes. See
+docs/layers.md
 
 - `mrca`: `string[]`
 - `range`: `[string, string]`
@@ -185,6 +186,7 @@ mark over the clade the op changes. See docs/layers.md
 - `op`: `CladeOp`
 - `color`: `string`
 - `label`: `string`
+- `labelDirection`: `"up"`
 
 ### CladeMark
 
@@ -278,7 +280,7 @@ letters. A features track reads `color` and `text` off its spans' fields.
 
 - `id` (required): `string`
 - `name` (required): `string`
-- `mark` (required): `"link" | "text" | "features" | "rect" | "bar"`
+- `mark` (required): `"bar" | "features" | "link" | "rect" | "text"`
 - `values`: `string | number[]`
 - `arcs`: `ArcSpec[]`
 - `features`: `SpanSpec[]`
@@ -309,7 +311,7 @@ column the top-level `encoding.color` and `encoding.text` can read.
 - `description`: `string`
 - `type`: `string` — a GFF feature type; `exon`, `CDS` and the UTRs draw as
   numbered segments
-- `strand`: `"-" | "+"`
+- `strand`: `"+" | "-"`
 - `color`: `string`
 
 ### FeatureCoordinates
@@ -375,13 +377,13 @@ rest, `noneOf` passes one, and every other test fails one.
 
 ### FileHandleLocation
 
+- `handleId` (required): `string`
 - `locationType` (required): `"FileHandleLocation"`
 - `name` (required): `string`
-- `handleId` (required): `string`
 
 ### FileLocation
 
-`LocalPathLocation | UriLocation | BlobLocation | FileHandleLocation`
+`BlobLocation | FileHandleLocation | LocalPathLocation | UriLocation`
 
 ### Highlight
 
@@ -422,15 +424,15 @@ alignment, `encoding.color` paints each label and `encoding.text` names the
 
 ### LocalPathLocation
 
-- `locationType` (required): `"LocalPathLocation"`
 - `localPath` (required): `string`
+- `locationType` (required): `"LocalPathLocation"`
 
 ### MappedStructure
 
 - `id` (required): `string`
 - `kind`: `"experimental" | "predicted"`
 - `asymId`: `string`
-- `asymIdKind`: `"label" | "auth"` — which id `asymId` is, the file's
+- `asymIdKind`: `"auth" | "label"` — which id `asymId` is, the file's
   `label_asym_id` or the author's `auth_asym_id`. Unset reads as either, label
   first, which is right for the common entry whose two ids agree and wrong where
   they collide.
@@ -442,7 +444,7 @@ How an alignment mark's spans share a row: `overlap` draws each over the row,
 longest first, and `pile` packs overlapping spans into sub-rows, one set of
 lanes between every piled mark of the row
 
-`"pile" | "overlap"`
+`"overlap" | "pile"`
 
 ### MsaSelection
 
@@ -500,7 +502,7 @@ cell the color of the feature mark covering it and leaves a cell no mark covers
 plain, and colors by the letter through `scale` while no mark draws a feature.
 `color` reads the letter whatever its `field`.
 
-- `field`: `"letter" | "feature"`
+- `field`: `"feature" | "letter"`
 - `scale`: `ResidueScale`
 
 ### ResidueMapping
@@ -581,10 +583,12 @@ other value. See docs/layers.md
 ### RowFacet
 
 Bands of rows by a `rowData` field, each labelled with its value. `sort` lists
-the values whose bands come first.
+the values whose bands come first, and `labelDirection` which way the labels
+read, as a clade's does.
 
 - `field` (required): `string`
 - `sort`: `string[]`
+- `labelDirection`: `"up"`
 
 ### RowFeaturesSpec
 
@@ -608,7 +612,7 @@ positions on one linear scale, so a genome with no alignment has an x.
 A panel left of the alignment on the row scale, the counterpart of
 ColumnTrackSpec on the column scale. See docs/layers.md
 
-`RowRectSpec | RowFeaturesSpec | RowBarSpec | RowPointSpec | RowTextSpec`
+`RowBarSpec | RowFeaturesSpec | RowPointSpec | RowRectSpec | RowTextSpec`
 
 ### RowPointSpec
 
@@ -663,11 +667,12 @@ a sort key over a `rowData` field, ascending unless `order` says not
 
 A `rowData` field printed beside each row in the panel's width, colored through
 `encoding.color` where one is set. `width` defaults to 80, and `name` to the
-field.
+field. A `width` of `fit` takes the width of the widest text at the size the
+panel draws at most, plus its padding.
 
 - `mark` (required): `"text"`
 - `encoding` (required): `{text, color}`
-- `width`: `number`
+- `width`: `"fit" | number`
 - `name`: `string`
 
 ### RowTree
@@ -679,7 +684,7 @@ the tree beside the rows: the order its children draw in, and its root
 
 ### ScaleType
 
-`"linear" | "log" | "ordinal" | "threshold" | "identity"`
+`"identity" | "linear" | "log" | "ordinal" | "threshold"`
 
 ### SpanSpec
 
@@ -694,7 +699,7 @@ and `end` is one the track's encoding can read.
 - `description`: `string`
 - `type`: `string` — a GFF feature type; `exon`, `CDS` and the UTRs draw as
   numbered segments
-- `strand`: `"-" | "+"`
+- `strand`: `"+" | "-"`
 - `color`: `string`
 
 ### TreeOrder
