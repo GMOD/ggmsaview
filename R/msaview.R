@@ -1402,19 +1402,30 @@ to_fasta <- function(seqs) {
   paste0(">", sanitize_names(nms), "\n", as.character(seqs), collapse = "\n")
 }
 
+# Labels as Newick writes them, quoted where one holds a character of the
+# grammar. A node with no label is empty.
+newick_labels <- function(x) {
+  x <- sanitize_names(x)
+  x[is.na(x)] <- ""
+  special <- grepl("[,:;()\\[\\]'\"]", x, perl = TRUE)
+  x[special] <- paste0("'", gsub("'", "''", x[special], fixed = TRUE), "'")
+  x
+}
+
 phylo_to_newick <- function(phy) {
   need_pkg("ape", "convert tree objects")
-  names <- sanitize_names(phy$tip.label)
-  special <- grepl("[,:;()\\[\\]'\"]", names, perl = TRUE)
-  names[special] <- paste0("'", gsub("'", "''", names[special], fixed = TRUE),
-                           "'")
+  tips <- newick_labels(phy$tip.label)
+  labels <- c(tips, newick_labels(phy$node.label))
   # ape writes a dash for the brackets, commas and colons of a label, quoted or
-  # not, so it writes a token per tip and the names go in after
-  phy$tip.label <- paste0("@tip", seq_along(names), "@")
+  # not, so it writes a token per label and the labels go in after
+  tokens <- paste0("@", seq_along(labels), "@")
+  is_tip <- seq_along(labels) <= length(tips)
+  phy$tip.label <- tokens[is_tip]
+  if (!is.null(phy$node.label)) phy$node.label <- tokens[!is_tip]
   newick <- ape::write.tree(phy)
-  at <- gregexpr("@tip[0-9]+@", newick)
-  tips <- as.integer(gsub("[^0-9]", "", regmatches(newick, at)[[1]]))
-  regmatches(newick, at) <- list(names[tips])
+  at <- gregexpr("@[0-9]+@", newick)
+  written <- as.integer(gsub("@", "", regmatches(newick, at)[[1]]))
+  regmatches(newick, at) <- list(labels[written])
   newick
 }
 

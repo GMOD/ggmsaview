@@ -24,6 +24,19 @@ test_that("a quote in a tip name is doubled, and a quoted tip label is read", {
   expect_equal(ggmsaview:::convert_tree(phy), "('O''Brien':1,b:1);")
 })
 
+test_that("a node label keeps its punctuation, and support stays a number", {
+  skip_if_not_installed("ape")
+  phy <- ape::read.tree(text = "(((a:1,b:1):1,c:1):1,(d:1,e:1):1);")
+  phy$node.label <- c("root", "Clade A (n=2), sp.", "95", NA)
+  expect_equal(
+    ggmsaview:::convert_tree(phy),
+    "(((a:1,b:1)95:1,c:1)'Clade_A_(n=2),_sp.':1,(d:1,e:1):1)root;"
+  )
+  phy$node.label <- c(100, 80, 95, NA)
+  expect_equal(ggmsaview:::convert_tree(phy),
+               "(((a:1,b:1)95:1,c:1)80:1,(d:1,e:1):1)100;")
+})
+
 test_that("every tip keeps its own name in a tree of more than nine", {
   skip_if_not_installed("ape")
   phy <- ape::stree(12, tip.label = paste0("t:", 12:1))
