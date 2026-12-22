@@ -1,6 +1,7 @@
 import './polyfills.ts'
 
 import { colord } from 'colord'
+import { transaction } from 'mobx'
 
 import {
   arcColorValue,
@@ -708,10 +709,7 @@ function referencePositions(model: Model) {
     : null
 }
 
-function figure(propsJson: string) {
-  const props = JSON.parse(propsJson) as MSAViewerProps
-  const model = MSAModelF().create(viewerSnapshot(props))
-  model.setWidth(1000)
+function figureTables(model: Model) {
   const { leaves, columns, numColumns, relativeTo } = model
   const names = leaves.map(leaf => leaf.data.name)
   const rowOf = new Map(names.map((name, i) => [name, i + 1]))
@@ -821,6 +819,16 @@ function figure(propsJson: string) {
     rowPanels: rowPanelTables(model),
     tracks: trackTables(model),
   })
+}
+
+function figure(propsJson: string) {
+  const props = JSON.parse(propsJson) as MSAViewerProps
+  const model = MSAModelF().create(viewerSnapshot(props))
+  model.setWidth(1000)
+  // MobX keeps a getter's value only while something observes it or a batch is
+  // open. Nothing observes this model, so with no batch the tables, which read
+  // getters such as rowData once per row, compute each of them once per row.
+  return transaction(() => figureTables(model))
 }
 
 ;(globalThis as Record<string, unknown>).msaviewFigure = figure
