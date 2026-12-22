@@ -1,5 +1,5 @@
 dependencies:
   - name: react-msaview
-    version: 13.6.1
+    version: 13.6.2
     src: htmlwidgets/lib
     script: react-msaview.umd.js
