@@ -8,3 +8,5 @@
 ^\.github$
 ^\.gitignore$
 ^_typos\.toml$
+^\.git$
+^\.claude$
