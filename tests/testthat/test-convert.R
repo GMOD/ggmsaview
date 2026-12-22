@@ -583,3 +583,33 @@ test_that("a raw color object keeps a domain apart from domainMax", {
   expect_null(color$scale[["domain"]])
   expect_equal(color$scale$domainMax, 2015)
 })
+
+test_that("ape's and phangorn's alignments become FASTA in upper case", {
+  skip_if_not_installed("ape")
+  letters <- matrix(c("a", "c", "-", "a", "n", "t"), 2, byrow = TRUE,
+                    dimnames = list(c("Homo sapiens", "chr1:1-3"), NULL))
+  fasta <- ">Homo_sapiens\nAC-\n>chr1:1-3\nANT"
+  dna <- ape::as.DNAbin(letters)
+  expect_equal(convert_msa(dna), fasta)
+  expect_equal(convert_msa(as.list(dna)), fasta)
+
+  protein <- matrix(c("M", "K", "M", "-"), 2, byrow = TRUE,
+                    dimnames = list(c("a", "b"), NULL))
+  expect_equal(convert_msa(ape::as.AAbin(protein)), ">a\nMK\n>b\nM-")
+
+  skip_if_not_installed("phangorn")
+  # a phyDat stores each distinct column once, so a repeated one is read back
+  repeated <- cbind(letters, letters)
+  expect_equal(convert_msa(phangorn::phyDat(repeated, type = "DNA")),
+               ">Homo_sapiens\nAC-AC-\n>chr1:1-3\nANTANT")
+  expect_equal(convert_msa(phangorn::phyDat(protein, type = "AA")),
+               ">a\nMK\n>b\nM-")
+})
+
+test_that("a character matrix is one sequence per row", {
+  m <- matrix(c("M", "K", "M", NA), 2, byrow = TRUE)
+  expect_equal(convert_msa(m), ">seq1\nMK\n>seq2\nM-")
+  rownames(m) <- c("a", "b")
+  expect_equal(convert_msa(m), ">a\nMK\n>b\nM-")
+  expect_error(convert_msa(matrix(1:4, 2)), "Unsupported MSA input type")
+})

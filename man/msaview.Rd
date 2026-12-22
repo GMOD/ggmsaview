@@ -57,7 +57,9 @@ msaview(
   \item A character string containing alignment text
   \item A \code{DNAStringSet} or \code{AAStringSet} (Biostrings)
   \item A \code{DNAMultipleAlignment} or \code{AAMultipleAlignment} (Biostrings)
+  \item A \code{DNAbin} or \code{AAbin} (ape), or a \code{phyDat} (phangorn)
   \item A named character vector of aligned sequences
+  \item A character matrix of one letter per cell, its rows named
 }}
 
 \item{tree}{Tree data. Can be:
@@ -296,7 +298,7 @@ viewer replaces.}
 \item{row_height}{Height of one row in pixels (vertical zoom).}
 
 \item{allowed_gappyness}{Hide columns that are at least this percent gaps.
-Default 100, which hides nothing.}
+Default 100, which hides the columns holding only gaps.}
 
 \item{tree_area_width}{Width of the tree and label gutter in pixels. Unset,
 the gutter fits the labels and the tree.}
@@ -328,13 +330,12 @@ react-msaview. Accepts a wide range of R and Bioconductor objects for
 both alignments and phylogenetic trees.
 }
 \details{
-\code{msaview} replaces whitespace and the Newick grammar characters in row
-names with underscores, in the alignment, the tree, the row a features data
-frame names, and the row a highlight, a column track or a
-\code{row_coordinates} record names. Without that,
-ape writes \code{Homo sapiens} as \code{Homo_sapiens}, the FASTA header keeps
-the space, the viewer reads that row as \code{Homo}, and no tree tip matches
-it.
+\code{msaview} replaces the whitespace in a row name with an underscore, in
+an alignment or a tree given as an R object and wherever an argument names a
+row, because the viewer reads a FASTA name up to its first space. Every other
+character stays, so \code{chr1:1-100} names the same row in all of them. An
+alignment or a tree given as a file or as text keeps the names it holds: a
+FASTA file's \code{>Homo sapiens} is the row \code{Homo}.
 }
 \examples{
 \dontrun{

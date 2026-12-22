@@ -40,12 +40,19 @@
 #' }
 #' @export
 "+.msaview" <- function(e1, e2) {
+  if (inherits(e2, "gg")) {
+    stop("a ggplot2 layer, scale, label or theme goes on the ggplot2 figure: ",
+         "msaview_plot(widget) + ", deparse(substitute(e2))[1], call. = FALSE)
+  }
   if (!inherits(e2, "msaview_layer")) {
     stop("the right side of + must be an ggmsaview layer, such as ",
          "geom_msa_track() or theme_msa(), got a '", class(e2)[1], "'")
   }
   for (prop in names(e2$set)) {
     e1$x$props[[prop]] <- e2$set[[prop]]
+  }
+  if (!is.null(e2$append$columnTracks)) {
+    e2$append$columnTracks <- place_tracks(e2, e1$x$props$columnTracks)
   }
   # an unnamed list of one serializes as a JSON array, so appending needs no I()
   for (prop in names(e2$append)) {
@@ -55,6 +62,25 @@
     e1$x$props <- edit(e1$x$props)
   }
   e1
+}
+
+# From R 4.3, `+` between two classes that each have a method asks the left side
+# first. With no answer here ggplot2 takes `widget + theme_bw()` and returns
+# NULL.
+#' @rawNamespace if (getRversion() >= "4.3.0") S3method(chooseOpsMethod, msaview)
+chooseOpsMethod.msaview <- function(x, y, mx, my, cl, reverse) TRUE
+
+# A track layer's tracks, beside the ones the viewer already carries. An id
+# geom_msa_track() made from the track's name gets a number where it is taken,
+# and an id the caller gave twice is an error.
+place_tracks <- function(layer, present) {
+  tracks <- layer$append$columnTracks
+  if (!is.null(layer$id_from_name)) {
+    tracks[[1]]$id <- free_track_id(layer$id_from_name,
+                                    c(viewer_track_ids, track_ids(present)))
+  }
+  check_track_ids(track_ids(c(present, tracks)))
+  tracks
 }
 
 # `set` replaces a prop, `append` adds to a list-valued one, and `update`
@@ -258,7 +284,9 @@ geom_msa_clade <- function(mrca = NULL, tips = NULL, range = NULL,
 #'   of values, a string of one character per column, or NULL when
 #'   \code{values} or \code{arcs} carries the track.
 #' @param name The track's label, shown beside it.
-#' @param id A stable id for the track. Taken from \code{name} when absent.
+#' @param id A stable id for the track, which no other track has. When absent it
+#'   is made from \code{name}, with a number added where another track or one of
+#'   the viewer's own, such as \code{conservation}, has it.
 #' @param mark \code{"bar"}, \code{"rect"}, \code{"text"}, \code{"link"} or
 #'   \code{"features"}.
 #' @param value The column of \code{data} holding the values.
@@ -411,15 +439,22 @@ geom_msa_track <- function(data = NULL, name = NULL, id = NULL, mark = "bar",
     ))
   }
   track <- drop_null(list(
-    id = id %||% slug(name), name = name, mark = mark, values = values,
+    id = id %||% free_track_id(slug(name), viewer_track_ids),
+    name = name, mark = mark, values = values,
     arcs = arcs, features = features, row = row, height = height,
     position = position, encoding = if (length(encoding) > 0) encoding
   ))
-  msa_layer(append = list(columnTracks = convert_column_tracks(list(track))))
+  layer <- msa_layer(
+    append = list(columnTracks = convert_column_tracks(list(track)))
+  )
+  layer$id_from_name <- if (is.null(id)) slug(name)
+  layer
 }
 
+# a name with no Latin letter or digit leaves nothing, and takes "track"
 slug <- function(name) {
-  gsub("^-+|-+$", "", gsub("[^a-z0-9]+", "-", tolower(name)))
+  id <- gsub("^-+|-+$", "", gsub("[^a-z0-9]+", "-", tolower(name)))
+  if (nzchar(id)) id else "track"
 }
 
 #' Domain annotations over the alignment

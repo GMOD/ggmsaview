@@ -709,3 +709,40 @@ test_that("the column axis numbers the reference row's own positions", {
   plain <- msaview_layout(msaview(msa = seqs, relative_to = "ref"))
   expect_null(plain$reference_positions)
 })
+
+test_that("a track named as one of the viewer's own keeps its values apart", {
+  own <- function(lay) {
+    Filter(function(t) t$id == "conservation", lay$tracks)[[1]]$bars$value
+  }
+  w <- msaview(msa = msa, relative_to = "human") +
+    geom_msa_highlight(start = 1, end = 2, mark = "bracket", label = "a")
+  mine <- w + geom_msa_track(c(1, 0, 0, 0, 0, 0, 0), name = "Conservation") +
+    geom_msa_track(c(0, 0, 0, 0, 0, 0, 1), name = "Conservation")
+  lay <- msaview_layout(mine)
+  bars <- lapply(lay$tracks, function(t) t$bars$value)
+  names(bars) <- vapply(lay$tracks, function(t) t$id, "")
+  expect_equal(bars[["conservation-2"]], c(1, 0, 0, 0, 0, 0, 0))
+  expect_equal(bars[["conservation-3"]], c(0, 0, 0, 0, 0, 0, 1))
+  expect_equal(own(lay), own(msaview_layout(w)))
+  # each track the viewer adds itself has its id reserved
+  added <- vapply(msaview_layout(w)$tracks, function(t) t$id, "")
+  expect_contains(added, c("reference-row", "highlight-brackets"))
+  expect_in(added, viewer_track_ids)
+})
+
+test_that("a figure's time grows in step with its rows", {
+  skip_on_cran()
+  figure <- function(n) {
+    names <- sprintf("row%04d", seq_len(n))
+    w <- msaview(
+      msa = stats::setNames(rep("MKAANSE", n), names),
+      tree = paste0("(", paste0(names, ":1", collapse = ","), ");"),
+      row_data = data.frame(row = names, group = "a", size = seq_len(n))
+    ) + geom_msa_strip("group") + geom_msa_bar("size")
+    system.time(msaview_layout(w))[["user.self"]]
+  }
+  figure(10)
+  # eight times the rows: about 8 times the work, where reading each model
+  # getter once per row took about 50
+  expect_lt(figure(1200) / max(figure(150), 0.05), 25)
+})

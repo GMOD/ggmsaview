@@ -4,13 +4,12 @@
 #' react-msaview. Accepts a wide range of R and Bioconductor objects for
 #' both alignments and phylogenetic trees.
 #'
-#' \code{msaview} replaces whitespace and the Newick grammar characters in row
-#' names with underscores, in the alignment, the tree, the row a features data
-#' frame names, and the row a highlight, a column track or a
-#' \code{row_coordinates} record names. Without that,
-#' ape writes \code{Homo sapiens} as \code{Homo_sapiens}, the FASTA header keeps
-#' the space, the viewer reads that row as \code{Homo}, and no tree tip matches
-#' it.
+#' \code{msaview} replaces the whitespace in a row name with an underscore, in
+#' an alignment or a tree given as an R object and wherever an argument names a
+#' row, because the viewer reads a FASTA name up to its first space. Every other
+#' character stays, so \code{chr1:1-100} names the same row in all of them. An
+#' alignment or a tree given as a file or as text keeps the names it holds: a
+#' FASTA file's \code{>Homo sapiens} is the row \code{Homo}.
 #'
 #' @param msa Alignment data. Can be:
 #'   \itemize{
@@ -19,7 +18,9 @@
 #'     \item A character string containing alignment text
 #'     \item A \code{DNAStringSet} or \code{AAStringSet} (Biostrings)
 #'     \item A \code{DNAMultipleAlignment} or \code{AAMultipleAlignment} (Biostrings)
+#'     \item A \code{DNAbin} or \code{AAbin} (ape), or a \code{phyDat} (phangorn)
 #'     \item A named character vector of aligned sequences
+#'     \item A character matrix of one letter per cell, its rows named
 #'   }
 #' @param tree Tree data. Can be:
 #'   \itemize{
@@ -232,7 +233,7 @@
 #' @param col_width Width of one alignment column in pixels (horizontal zoom).
 #' @param row_height Height of one row in pixels (vertical zoom).
 #' @param allowed_gappyness Hide columns that are at least this percent gaps.
-#'   Default 100, which hides nothing.
+#'   Default 100, which hides the columns holding only gaps.
 #' @param tree_area_width Width of the tree and label gutter in pixels. Unset,
 #'   the gutter fits the labels and the tree.
 #' @param theme \code{"light"} (default), \code{"dark"}, or a list of MUI theme
@@ -519,6 +520,25 @@ looks_like_path <- function(x) {
 convert_msa <- function(msa) {
   if (is.null(msa)) return(NULL)
 
+  if (inherits(msa, "phyDat")) {
+    need_pkg("phangorn", "convert phyDat objects")
+    msa <- toupper(as.character(msa))
+  }
+  # ape reads a base back in lower case
+  if (inherits(msa, c("DNAbin", "AAbin"))) {
+    need_pkg("ape", "convert DNAbin and AAbin objects")
+    return(to_fasta(vapply(as.character(as.list(msa)), function(row) {
+      toupper(paste(row, collapse = ""))
+    }, character(1))))
+  }
+  if (is.character(msa) && is.matrix(msa)) {
+    msa[is.na(msa)] <- "-"
+    rows <- vapply(seq_len(nrow(msa)), function(i) {
+      paste(msa[i, ], collapse = "")
+    }, character(1))
+    return(to_fasta(stats::setNames(rows, rownames(msa))))
+  }
+
   # a named character vector holds sequences, so even a one-element named
   # vector becomes FASTA
   if (is.character(msa) && !is.null(names(msa))) {
@@ -540,7 +560,8 @@ convert_msa <- function(msa) {
 
   stop("Unsupported MSA input type: ", class(msa)[1],
        ". Expected a file path, character string, named character vector, ",
-       "XStringSet, or MultipleAlignment.")
+       "character matrix, XStringSet, MultipleAlignment, DNAbin, AAbin, or ",
+       "phyDat.")
 }
 
 # Each highlight serializes as one JSON object. `rows` has to stay an array
@@ -1360,22 +1381,15 @@ uri_location <- function(x) {
   if (is_url(x)) list(uri = x, locationType = "UriLocation") else NULL
 }
 
-#' Sanitize row names for FASTA and Newick
-#'
-#' The viewer names an alignment row by its FASTA defline up to the first
-#' whitespace, and a Newick label cannot hold the grammar characters unquoted.
-#' ape writes \code{Homo sapiens} and \code{chr1:1-100} as \code{Homo_sapiens}
-#' and \code{chr1-1-100}, while the FASTA header keeps the space and the viewer
-#' reads the row as \code{Homo}. Applying one substitution to the alignment, the
-#' tree, and the row a GFF feature, highlight or track names gives every side
-#' the same string.
-#'
-#' @param x Character vector of names.
-#' @return The names with whitespace and Newick grammar characters replaced by
-#'   underscores.
-#' @noRd
+# A row name as every side writes it: the viewer reads a FASTA name up to its
+# first whitespace, so whitespace becomes an underscore. ape keeps the quotes of
+# a quoted Newick label in `tip.label`, and they come off here.
 sanitize_names <- function(x) {
-  gsub("[[:space:],:;()\\[\\]'\"]+", "_", as.character(x), perl = TRUE)
+  x <- as.character(x)
+  quoted <- !is.na(x) & grepl("^'.*'$", x) & nchar(x) > 1
+  x[quoted] <- gsub("''", "'", substr(x[quoted], 2, nchar(x[quoted]) - 1),
+                    fixed = TRUE)
+  gsub("[[:space:]]+", "_", x, perl = TRUE)
 }
 
 # Indexes by position, not by name, since a lookup by name gives every duplicate
@@ -1390,8 +1404,18 @@ to_fasta <- function(seqs) {
 
 phylo_to_newick <- function(phy) {
   need_pkg("ape", "convert tree objects")
-  phy$tip.label <- sanitize_names(phy$tip.label)
-  ape::write.tree(phy)
+  names <- sanitize_names(phy$tip.label)
+  special <- grepl("[,:;()\\[\\]'\"]", names, perl = TRUE)
+  names[special] <- paste0("'", gsub("'", "''", names[special], fixed = TRUE),
+                           "'")
+  # ape writes a dash for the brackets, commas and colons of a label, quoted or
+  # not, so it writes a token per tip and the names go in after
+  phy$tip.label <- paste0("@tip", seq_along(names), "@")
+  newick <- ape::write.tree(phy)
+  at <- gregexpr("@tip[0-9]+@", newick)
+  tips <- as.integer(gsub("[^0-9]", "", regmatches(newick, at)[[1]]))
+  regmatches(newick, at) <- list(names[tips])
+  newick
 }
 
 # Each track serializes as one JSON object. The 11.x spellings lift: `kind`
@@ -1403,7 +1427,7 @@ convert_column_tracks <- function(tracks) {
   if (!is.list(tracks)) {
     stop("column_tracks must be a list of tracks, each a list with id, name and mark")
   }
-  unname(lapply(tracks, function(track) {
+  tracks <- unname(lapply(tracks, function(track) {
     what <- "a column track"
     track <- lift_mark(as.list(track), what)
     for (field in c("id", "name", "mark")) {
@@ -1457,6 +1481,36 @@ convert_column_tracks <- function(tracks) {
     }
     track
   }))
+  check_track_ids(track_ids(tracks))
+  tracks
+}
+
+# the ids of the tracks the viewer computes or draws itself
+viewer_track_ids <- c("conservation", "property-conservation", "sequence-logo",
+                      "position-ruler", "base-pairs", "reference-row",
+                      "highlight-brackets")
+
+track_ids <- function(tracks) {
+  vapply(tracks, function(track) as.character(track$id), character(1))
+}
+
+# The viewer looks a track's content up by its id, so two tracks sharing one
+# draw the same values
+check_track_ids <- function(ids) {
+  for (id in intersect(ids, viewer_track_ids)) {
+    stop("'", id, "' is the id of the viewer's own track; give the column ",
+         "track another id", call. = FALSE)
+  }
+  for (id in unique(ids[duplicated(ids)])) {
+    stop("two column tracks have the id '", id, "'; give each its own",
+         call. = FALSE)
+  }
+}
+
+# `id`, or the first of `id-2`, `id-3`, ... that is not taken
+free_track_id <- function(id, taken) {
+  tries <- c(id, paste0(id, "-", seq_along(taken) + 1))
+  setdiff(tries, taken)[1]
 }
 
 # An arc track's pairs, as a data frame of start/end (+ optional color and

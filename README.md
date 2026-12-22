@@ -619,10 +619,15 @@ shinyApp(ui, server)
 
 ## Supported inputs
 
-| Parameter | Accepted types                                                                                                                                                    |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `msa`     | File path, FASTA/Stockholm/Clustal string, named `character` vector, `DNAStringSet`, `AAStringSet`, `RNAStringSet`, `DNAMultipleAlignment`, `AAMultipleAlignment` |
-| `tree`    | File path, Newick string, `ape::phylo`, `treeio::treedata`, `ggtree` plot object                                                                                  |
+| Parameter | Accepted types                                                                                                                                                                                                                         |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `msa`     | File path, FASTA/Stockholm/Clustal string, named `character` vector, `character` matrix, `DNAStringSet`, `AAStringSet`, `RNAStringSet`, `DNAMultipleAlignment`, `AAMultipleAlignment`, ape's `DNAbin` and `AAbin`, phangorn's `phyDat` |
+| `tree`    | File path, Newick string, `ape::phylo`, `treeio::treedata`, `ggtree` plot object                                                                                                                                                       |
+
+A row name keeps every character but whitespace, which becomes an underscore:
+`Homo sapiens` in a named vector or a `phylo` is the row `Homo_sapiens`, and
+`row = "Homo sapiens"` in a layer names it too. A file or a string keeps the
+names it holds, and a FASTA name ends at its first space.
 
 ## Residue colors
 

@@ -121,6 +121,39 @@ test_that("a track id comes from its name", {
   expect_equal(w$x$props$columnTracks[[1]]$id, "dn-ds-ratio")
 })
 
+test_that("two tracks of one name get two ids, apart from the viewer's own", {
+  w <- msaview(msa = msa) +
+    geom_msa_track(c(1, 2), name = "Conservation") +
+    geom_msa_track(c(3, 4), name = "Conservation") +
+    geom_msa_track(c(5, 6), name = "\u03b2") +
+    geom_msa_track(c(7, 8), name = "\u03b3")
+  expect_equal(ggmsaview:::track_ids(w$x$props$columnTracks),
+               c("conservation-2", "conservation-3", "track", "track-2"))
+})
+
+test_that("an id given twice, or one of the viewer's own, is an error", {
+  w <- msaview(msa = msa) + geom_msa_track(c(1, 2), name = "a", id = "x")
+  expect_error(w + geom_msa_track(c(1, 2), name = "b", id = "x"),
+               "two column tracks have the id 'x'")
+  expect_error(geom_msa_track(c(1, 2), name = "a", id = "conservation"),
+               "viewer's own track")
+  track <- list(id = "x", name = "X", mark = "bar", values = 1)
+  expect_error(msaview(msa = msa, column_tracks = list(track, track)),
+               "two column tracks have the id 'x'")
+})
+
+test_that("a ggplot2 piece on the right names the figure it goes on", {
+  skip_if_not_installed("ggplot2")
+  # before R 4.3 ggplot2's own `+` can answer first
+  skip_if(getRversion() < "4.3.0")
+  w <- msaview(msa = msa)
+  expect_error(w + ggplot2::theme_bw(),
+               "msaview_plot(widget) + ggplot2::theme_bw()", fixed = TRUE)
+  expect_error(w + ggplot2::labs(title = "a"), "goes on the ggplot2 figure")
+  expect_error(w + ggplot2::geom_point(), "goes on the ggplot2 figure")
+  expect_error(w + 1, "must be an ggmsaview layer")
+})
+
 test_that("a track without a name or a values column is an error", {
   expect_error(geom_msa_track(c(1, 2)), "needs a name")
   expect_error(

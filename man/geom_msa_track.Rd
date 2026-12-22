@@ -44,7 +44,9 @@ of values, a string of one character per column, or NULL when
 
 \item{name}{The track's label, shown beside it.}
 
-\item{id}{A stable id for the track. Taken from \code{name} when absent.}
+\item{id}{A stable id for the track, which no other track has. When absent it
+is made from \code{name}, with a number added where another track or one of
+the viewer's own, such as \code{conservation}, has it.}
 
 \item{mark}{\code{"bar"}, \code{"rect"}, \code{"text"}, \code{"link"} or
 \code{"features"}.}

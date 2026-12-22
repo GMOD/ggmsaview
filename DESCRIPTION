@@ -32,6 +32,7 @@ Suggests:
     ggrepel,
     knitr,
     patchwork,
+    phangorn,
     QuickJSR,
     rsvg,
     systemfonts (>= 1.2.0),
