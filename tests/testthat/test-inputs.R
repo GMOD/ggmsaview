@@ -93,3 +93,13 @@ test_that("one named color is a color, not a palette name", {
   expect_null(scale$scheme)
   expect_equal(unclass(scale$range), "red")
 })
+
+test_that("the figure leaves out a tree, labels and letters switched off", {
+  widget <- msaview(c(A = "MKAA", B = "MKAT"), "(A:1,B:1);",
+                    labels = list(show = FALSE), branches = list(show = FALSE),
+                    residues = list(letters = list(show = FALSE)))
+  p <- msaview_plot(widget, tracks = FALSE)
+  expect_false(inherits(p, "patchwork"))
+  geoms <- vapply(p$layers, function(l) class(l$geom)[1], "")
+  expect_false("GeomText" %in% geoms)
+})

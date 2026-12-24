@@ -48,7 +48,9 @@ as_frame <- function(x) {
 #'   `domains`, `features`, `marks`, `row_panels`, `highlights`, `clades`,
 #'   `legends`, `scale_problems`, `tracks`, `clade_gutter`, `num_columns`,
 #'   `file_columns`, `reference_positions`, `row_height`, `col_width`,
-#'   `font_size`, `reference` and `fill_cells`.
+#'   `font_size`, `reference` and `fill_cells`. `tree` is `NULL` where
+#'   `branches$show` is `FALSE`, and `show_labels` and `show_letters` are
+#'   `FALSE` where `labels$show` and `residues$letters$show` are.
 #'
 #'   `marks` holds each feature mark over the alignment in drawing order, and
 #'   `features` the first of them. `domains` lists every mark's spans per row,
@@ -120,7 +122,7 @@ msaview_layout <- function(widget) {
         stringsAsFactors = FALSE
       ),
       colors = as_frame(raw$colors),
-      tree = if (!is.null(tree)) list(
+      tree = if (!is.null(tree) && !isFALSE(props$branches$show)) list(
         segments = as_frame(tree$segments),
         collapsed = as_frame(tree$collapsed),
         nodes = as_frame(tree$nodes),
@@ -157,7 +159,9 @@ msaview_layout <- function(widget) {
       fill_cells = isTRUE(raw$fillCells),
       letter_mode = isTRUE(raw$letterMode),
       letters_over_domains = isTRUE(raw$lettersOverDomains),
-      tree_area_width = raw$treeAreaWidth
+      tree_area_width = raw$treeAreaWidth,
+      show_labels = !isFALSE(props$labels$show),
+      show_letters = !isFALSE(props$residues$letters$show)
     ),
     class = "msaview_layout"
   )
@@ -350,9 +354,11 @@ msaview_plot <- function(x, letters = NULL, letter_size = NULL, row_labels = NUL
     if (!is.null(legend$note)) message(legend$title, ": ", legend$note)
   }
   letter_size <- letter_size %||% min(3, 200 / max(layout$num_columns, 1))
-  letters <- letters %||% (nrow(layout$rows) * layout$num_columns <= 4000 &&
+  letters <- letters %||% (!isFALSE(layout$show_letters) &&
+                             nrow(layout$rows) * layout$num_columns <= 4000 &&
                              letter_size >= 1.2)
-  row_labels <- row_labels %||% (nrow(layout$rows) <= 60)
+  row_labels <- row_labels %||% (!isFALSE(layout$show_labels) &&
+                                   nrow(layout$rows) <= 60)
   shown <- if (layout$num_columns > 0) pick_tracks(layout$tracks, tracks)
   strip <- any(vapply(shown, function(t) identical(t$kind, "highlights"),
                       logical(1)))

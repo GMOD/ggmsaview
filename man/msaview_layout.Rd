@@ -14,7 +14,9 @@ An `msaview_layout`: a list with `rows`, `colors`, `tree`,
   `domains`, `features`, `marks`, `row_panels`, `highlights`, `clades`,
   `legends`, `scale_problems`, `tracks`, `clade_gutter`, `num_columns`,
   `file_columns`, `reference_positions`, `row_height`, `col_width`,
-  `font_size`, `reference` and `fill_cells`.
+  `font_size`, `reference` and `fill_cells`. `tree` is `NULL` where
+  `branches$show` is `FALSE`, and `show_labels` and `show_letters` are
+  `FALSE` where `labels$show` and `residues$letters$show` are.
 
   `marks` holds each feature mark over the alignment in drawing order, and
   `features` the first of them. `domains` lists every mark's spans per row,
