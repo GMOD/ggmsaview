@@ -103,3 +103,18 @@ test_that("the figure leaves out a tree, labels and letters switched off", {
   geoms <- vapply(p$layers, function(l) class(l$geom)[1], "")
   expect_false("GeomText" %in% geoms)
 })
+
+test_that("a row filter on a logical column keeps the rows it names", {
+  widget <- msaview(c(A = "MKAA", B = "MKAT", C = "MRAA")) +
+    geom_msa_rowdata(data.frame(label = c("A", "B", "C"), r = c(TRUE, FALSE, TRUE)))
+  names_of <- function(layer) sort(msaview_layout(widget + layer)$rows$name)
+  expect_equal(names_of(filter_msa_rows("r", values = TRUE)), c("A", "C"))
+  expect_equal(names_of(filter_msa_rows("r", equal = FALSE)), "B")
+  expect_equal(names_of(filter_msa_rows("r", exclude = TRUE)), "B")
+})
+
+test_that("a row filter's bound given as text is a number, and a date warns", {
+  expect_equal(convert_data_filter(list(field = "y", gte = "2005"))$gte, 2005)
+  expect_warning(convert_data_filter(list(field = "d", gte = as.Date("2004-01-01"))),
+                 "compare numbers")
+})

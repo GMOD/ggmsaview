@@ -696,7 +696,7 @@ convert_rows <- function(rows) {
   check_members(rows, "rows", c("filter", "sort", "color", "tree"))
   drop_null(list(
     filter = if (!is.null(rows[["filter"]])) {
-      unname(lapply(rows[["filter"]], convert_row_filter))
+      unname(lapply(rows[["filter"]], convert_data_filter))
     },
     sort = if (!is.null(rows[["sort"]])) {
       unname(lapply(rows[["sort"]], convert_row_sort))
@@ -781,6 +781,41 @@ convert_row_filter <- function(test, what = "a row filter") {
     if (length(setdiff(names(test), "field")) == 0) {
       stop(what, " on '", test$field, "' has a range open at both ends")
     }
+  }
+  test
+}
+
+# A filter over row data. The viewer holds a data frame's logical as the text
+# "TRUE" and a list's as itself, so a logical is tested both ways. A bound
+# compares numbers, and the viewer leaves out one that is none.
+convert_data_filter <- function(test) {
+  given <- as.list(test)
+  test <- convert_row_filter(test)
+  if (is.logical(test$equal) && is.null(test$oneOf)) {
+    test$oneOf <- I(test$equal)
+    test$equal <- NULL
+  }
+  for (member in c("oneOf", "noneOf")) {
+    values <- unclass(test[[member]])
+    if (is.logical(values)) {
+      values <- values[!is.na(values)]
+      test[[member]] <- I(c(as.list(values), as.list(as.character(values))))
+    }
+  }
+  dates <- FALSE
+  for (bound in c("gte", "gt", "lte", "lt")) {
+    value <- test[[bound]]
+    number <- suppressWarnings(as.numeric(value))
+    if (is.character(value) && length(value) == 1 && !is.na(number)) {
+      test[[bound]] <- number
+    } else if (!is.null(value) && !is.numeric(value) &&
+               !inherits(value, "difftime")) {
+      dates <- TRUE
+    }
+  }
+  if (any(dates)) {
+    warning("a row filter's bounds compare numbers, so the viewer does not ",
+            "apply the one on '", test$field, "' as written", call. = FALSE)
   }
   test
 }

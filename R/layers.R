@@ -1610,7 +1610,7 @@ filter_msa_rows <- function(field, values = NULL, range = NULL, equal = NULL,
     if (!is.null(deprecated_arg(missing, "missing", "valid = !missing"))) {
       !isTRUE(missing)
     }
-  test <- convert_row_filter(drop_null(list(
+  test <- convert_data_filter(drop_null(list(
     field = field, equal = equal, oneOf = values, noneOf = exclude, lt = lt, lte = lte,
     gt = gt, gte = gte, range = range, valid = valid
   )))
