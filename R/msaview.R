@@ -542,6 +542,9 @@ convert_msa <- function(msa) {
   # a named character vector holds sequences, so even a one-element named
   # vector becomes FASTA
   if (is.character(msa) && !is.null(names(msa))) {
+    if (anyNA(msa)) {
+      stop("the sequence of '", names(msa)[is.na(msa)][1], "' is NA")
+    }
     return(to_fasta(msa))
   }
   text <- read_text(msa)

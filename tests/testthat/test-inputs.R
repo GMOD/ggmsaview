@@ -11,3 +11,7 @@ test_that("a row_data key that is no column is an error", {
   expect_error(geom_msa_rowdata(data.frame(label = "a", host = "x"), key = "sample"),
                "no 'sample' column")
 })
+
+test_that("a missing sequence is an error, not the residues N and A", {
+  expect_error(msaview(c(a = "MKA", b = NA)), "sequence of 'b' is NA")
+})
