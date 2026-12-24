@@ -134,3 +134,12 @@ test_that("sequences the viewer leaves out are named in a warning", {
   expect_no_warning(msaview(c("A x" = "MK", B = "MR"), "(A_x:1,B:1);"))
   expect_no_warning(msaview(c("O'Brien" = "MK", B = "MR"), "('O''Brien':1,B:1);"))
 })
+
+test_that("a highlight or domains argument that is ignored warns", {
+  df <- data.frame(start = 1, end = 2)
+  expect_warning(geom_msa_highlight(df, color = "red", label = "x"), "ignores label, color")
+  expect_warning(geom_msa_highlight(columns = 1, color = "red"), "ignores color")
+  expect_warning(msaview(c(a = "MK")) + geom_msa_highlight(columns = 1) +
+                   geom_msa_highlight(columns = 2), "replace")
+  expect_warning(geom_msa_domains("x", gff_url = "http://example.org/a.gff"), "ignores gff")
+})

@@ -48,6 +48,11 @@
     stop("the right side of + must be an ggmsaview layer, such as ",
          "geom_msa_track() or theme_msa(), got a '", class(e2)[1], "'")
   }
+  if (!is.null(e2$set$highlightColumns) &&
+      !is.null(e1$x$props$highlightColumns)) {
+    warning("highlight columns replace the ones already set: give every ",
+            "column in one `columns =`", call. = FALSE)
+  }
   for (prop in names(e2$set)) {
     e1$x$props[[prop]] <- e2$set[[prop]]
   }
@@ -154,12 +159,24 @@ field_of <- function(df, i, name) {
 geom_msa_highlight <- function(data = NULL, start = NULL, end = NULL,
                                row = NULL, rows = NULL, label = NULL,
                                color = NULL, columns = NULL, mark = NULL) {
+  ignored <- function(args, with) {
+    given <- names(Filter(Negate(is.null), args))
+    if (length(given) > 0) {
+      warning("geom_msa_highlight ignores ", paste(given, collapse = ", "),
+              " with ", with, call. = FALSE)
+    }
+  }
   if (!is.null(columns) && is.null(data) && is.null(start) && is.null(rows)) {
+    ignored(list(end = end, row = row, label = label, color = color,
+                 mark = mark), "columns alone")
     return(msa_layer(
       set = list(highlightColumns = convert_highlight_columns(columns))
     ))
   }
   if (is.data.frame(data)) {
+    ignored(list(start = start, end = end, row = row, rows = rows,
+                 label = label, color = color, mark = mark),
+            "a data frame: give them as its columns")
     if (!all(c("start", "end") %in% names(data))) {
       stop("a highlight data frame must have 'start' and 'end' columns, got ",
            paste(names(data), collapse = ", "))
@@ -481,6 +498,10 @@ slug <- function(name) {
 #' @export
 geom_msa_domains <- function(gff = NULL, gff_url = NULL) {
   if (!is.null(gff_url)) {
+    if (!is.null(gff)) {
+      warning("geom_msa_domains ignores gff where gff_url is given",
+              call. = FALSE)
+    }
     return(msa_layer(set = list(gffUrl = check_url(gff_url))))
   }
   if (is.null(gff)) {
