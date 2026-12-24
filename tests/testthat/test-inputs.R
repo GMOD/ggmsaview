@@ -29,3 +29,61 @@ test_that("msaview_save() writes to a path under ~", {
   msaview_save(msaview(c(a = "MKA")), "~/out.svg", cli = cli)
   expect_true(file.exists(file.path(home, "out.svg")))
 })
+
+two_hosts <- function() {
+  msaview(c(A = "MKAA", B = "MKAT", C = "MRAA")) +
+    geom_msa_rowdata(data.frame(label = c("A", "B", "C"), host = c("duck", "goose", "duck")))
+}
+
+drawn_fills <- function(widget, panel) {
+  layout <- msaview_layout(widget)
+  p <- row_panel_plot(layout$row_panels[[panel]], layout, 3)
+  ggplot2::ggplot_build(p)$data[[1]]$fill
+}
+
+test_that("a strip keeps its colors beside labels colored by the same field", {
+  strip <- geom_msa_strip("host", range = "set1")
+  alone <- drawn_fills(two_hosts() + strip, 1)
+  beside <- drawn_fills(two_hosts() + scale_row_color("host") + strip, 1)
+  expect_equal(beside, alone)
+})
+
+test_that("spans with their own colors and one name keep each color", {
+  gff <- data.frame(row = c("A", "B"), start = 1, end = 3, name = "v",
+                    color = c("#ff0000", "#0000ff"))
+  layout <- msaview_layout(msaview(c(A = "MKAA", B = "MKAT"), gff = gff))
+  p <- ggplot2::ggplot() + mark_layers(layout)
+  fills <- unlist(lapply(ggplot2::ggplot_build(p)$data, function(d) unique(d$fill)))
+  expect_setequal(tolower(fills), c("#ff0000", "#0000ff"))
+})
+
+strip_of <- function(values) {
+  msaview(c(A = "MKAA", B = "MKAT", C = "MRAA")) +
+    geom_msa_rowdata(data.frame(label = c("A", "B", "C"), k = values)) +
+    geom_msa_strip("k", type = "linear")
+}
+
+test_that("a ramp over one value draws in the viewer's color", {
+  widget <- strip_of(c(3, 3, 3))
+  cells <- msaview_layout(widget)$row_panels[[1]]$cells
+  expect_no_error(fills <- drawn_fills(widget, 1))
+  expect_equal(tolower(fills), tolower(cells$color))
+})
+
+test_that("a viridis track keeps its ramp", {
+  layout <- msaview_layout(
+    msaview(c(a = strrep("M", 50))) +
+      geom_msa_track(data.frame(value = seq(0, 1, length.out = 50)), name = "s",
+                     mark = "rect", type = "linear")
+  )
+  cells <- Filter(function(t) t$name == "s", layout$tracks)[[1]]$cells
+  mapping <- fill_mapping("s", cells$key, cells$color, layout)
+  expect_true(is.numeric(mapping$key))
+})
+
+test_that("a narrow ramp is not stretched to its rounded labels", {
+  widget <- strip_of(c(41.12, 41.34, 41.55))
+  cells <- msaview_layout(widget)$row_panels[[1]]$cells
+  drawn <- grDevices::col2rgb(drawn_fills(widget, 1))
+  expect_lte(max(abs(drawn - grDevices::col2rgb(cells$color))), 8)
+})

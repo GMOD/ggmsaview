@@ -624,13 +624,16 @@ mark_layers <- function(layout) {
   keyed <- c(titles[!is.na(titles) & titles %in% legends], titles[1])[1]
   mapped <- !is.na(titles) & titles %in% keyed
   shapes <- do.call(rbind, lapply(marks[mapped], function(m) m$shapes))
+  shared <- if (!is.null(shapes)) {
+    fill_mapping(keyed, shapes$key, shapes$fill, layout)
+  }
+  # no one scale colors these marks, so each draws in its own colors
+  if (isTRUE(shared$identity)) mapped[] <- FALSE
   layers <- unlist(Map(function(mark, keys) {
     span_layers(mark, 3, layout, x = x, y = y, keyed = keys,
                 with_scale = FALSE)
   }, marks, mapped), recursive = FALSE)
-  c(layers, if (!is.null(shapes)) {
-    list(fill_mapping(keyed, shapes$key, shapes$fill, layout)$scale)
-  })
+  c(layers, if (!is.null(shapes)) list(shared$scale))
 }
 
 # each letter's color as renderMSABlock picks it: against the last span
@@ -705,17 +708,144 @@ span_layers <- function(spans, letter_size, layout, x,
   layers
 }
 
-# The fill scale a mark's keys map through, from the legend titled alike, and
+# The fill scale a mark's keys map through, from a legend titled alike, and
 # the keys as that scale reads them: numbers for a ramp, strings otherwise.
-# `aesthetics = "colour"` gives a point, a text or an arc the same scale.
+# Two scales can share a title, so a legend is used only where it gives the
+# marks the colors the viewer gave them. Marks no one scale can color draw in
+# their own colors. `aesthetics = "colour"` gives a point, a text or an arc
+# the same scale.
 fill_mapping <- function(title, key, fill, layout, aesthetics = "fill") {
-  legend <- Find(function(l) identical(l$title, title), layout$legends)
-  if (!is.null(legend$gradient)) {
-    list(key = suppressWarnings(as.numeric(key)),
-         scale = gradient_scale(legend, aesthetics))
-  } else {
-    list(key = key, scale = fill_scale(title, key, fill, legend, aesthetics))
+  own <- list(key = fill, identity = TRUE,
+              scale = ggplot2::scale_fill_identity(aesthetics = aesthetics))
+  legends <- Filter(function(l) identical(l$title, title), layout$legends)
+  ramps <- Filter(function(l) !is.null(l$gradient), legends)
+  swatches <- Filter(function(l) is.null(l$gradient), legends)
+  keyed <- !is.na(key)
+  conflicting <- any(tapply(fill[keyed], key[keyed],
+                            function(f) length(unique(f))) > 1)
+  value <- suppressWarnings(as.numeric(key))
+  on_ramp <- function(fit) {
+    # a log scale has no 0, and the viewer draws such a value at its floor
+    if (fit$legend$gradient$log) {
+      value[which(value <= 0)] <- fit$legend$gradient$min
+    }
+    list(key = value, scale = gradient_scale(fit$legend, aesthetics))
   }
+  on_swatches <- function(legend) {
+    list(key = key,
+         scale = fill_scale(title, key, fill, legend, aesthetics))
+  }
+  agrees <- function(l) {
+    listed <- match(key, l$value)
+    all(same_color(fill[!is.na(listed)], l$color[listed[!is.na(listed)]]))
+  }
+  # NA for an end that is no number, as a label the caller renamed
+  own_ends <- function(g) {
+    if (length(c(g$min, g$max)) == 2) c(g$min, g$max) else c(NA_real_, NA_real_)
+  }
+  # 1. a ramp whose own ends reproduce the colors, the closest first
+  fits <- Filter(Negate(is.null), lapply(ramps, function(l) {
+    ends <- own_ends(l$gradient)
+    if (all(is.finite(ends))) fit_ramp(l, value, fill, ends)
+  }))
+  if (length(fits) > 0) {
+    errors <- vapply(fits, `[[`, numeric(1), "error")
+    return(on_ramp(fits[[which.min(errors)]]))
+  }
+  if (length(ramps) > 0) {
+    # 2. swatches that list a key, or have every color. A blank or unlisted
+    # value draws in a grey the legend may not have
+    covers <- function(l) {
+      named <- keyed & key != ""
+      agrees(l) &&
+        (any(key[named] %in% l$value) ||
+           all(tolower(fill[named & !is.na(fill)]) %in% tolower(l$color)))
+    }
+    legend <- if (!conflicting) Find(covers, swatches)
+    if (!is.null(legend)) return(on_swatches(legend))
+    # 3. the legend's ends are its labels, rounded or renamed, so a ramp
+    # between the values' own ends, of the ramp whose labels are nearest them
+    seen <- value[is.finite(value)]
+    if (length(seen) > 0) {
+      fits <- Filter(Negate(is.null), lapply(ramps, function(l) {
+        ends <- range(if (l$gradient$log) seen[seen > 0] else seen)
+        fit <- fit_ramp(l, value, fill, ends)
+        if (!is.null(fit)) {
+          off <- sum(abs(own_ends(l$gradient) - ends))
+          fit$off <- if (is.finite(off)) off else .Machine$double.xmax
+        }
+        fit
+      }))
+      if (length(fits) > 0) {
+        return(on_ramp(fits[[which.min(vapply(fits, `[[`, numeric(1), "off"))]]))
+      }
+      # 4. the legend's few stops can approximate a ramp of many colors
+      # poorly, and the one ramp with its title is still the marks' key
+      if (length(unique(lapply(ramps, `[[`, "gradient"))) == 1) {
+        fit <- fit_ramp(ramps[[1]], value, fill, own_ends(ramps[[1]]$gradient),
+                        any = TRUE)
+        if (!is.null(fit)) return(on_ramp(fit))
+      }
+    }
+    return(own)
+  }
+  if (conflicting) return(own)
+  on_swatches(Find(agrees, swatches))
+}
+
+same_color <- function(a, b) {
+  is.na(a) | is.na(b) | tolower(a) == tolower(b)
+}
+
+# The legend's ramp between `ends`, with its `error`, or NULL where it does
+# not reproduce the marks' colors. With `any`, it is taken however far off.
+fit_ramp <- function(legend, value, fill, ends, any = FALSE) {
+  g <- legend$gradient
+  ends <- ramp_ends(ends, g$log, value[is.finite(value) & (!g$log | value > 0)])
+  if (is.null(ends)) return(NULL)
+  legend$gradient$min <- ends[1]
+  legend$gradient$max <- ends[2]
+  legend$gradient$flat <- ends[3] == 1
+  error <- ramp_error(legend$gradient, value, fill)
+  # a legend's few stops only approximate a ramp such as viridis, so near is
+  # as good as it gets
+  if (any || error <= 16) list(legend = legend, error = error)
+}
+
+# A ramp's ends as the viewer reads them: a log scale's floor is 1 where its
+# low end is not positive, and ends with no room between them draw every value
+# up to them in the first color and every value past them in the last, as ends
+# a hair apart do. The third number says they were widened. Ends that are no numbers follow the values.
+ramp_ends <- function(ends, log, seen) {
+  if (length(ends) != 2 || !all(is.finite(ends))) {
+    if (!length(seen)) return(NULL)
+    ends <- range(seen)
+  }
+  if (log && ends[1] <= 0) ends[1] <- 1
+  flat <- ends[2] <= ends[1]
+  if (flat) {
+    ends[2] <- ends[1] + (if (log) ends[1] else max(abs(ends[1]), 1)) * 1e-8
+  }
+  c(ends, flat)
+}
+
+# How far the ramp falls from the marks' colors, the most in any channel of
+# 255, and Inf where it draws none of them
+ramp_error <- function(g, value, fill) {
+  drawn <- is.finite(value) & !is.na(fill)
+  if (!any(drawn)) return(Inf)
+  place <- if (g$log) log10 else identity
+  value <- value[drawn]
+  if (g$log) value <- pmax(value, g$min)
+  at <- (place(value) - place(g$min)) / (place(g$max) - place(g$min))
+  at <- pmin(1, pmax(0, at))
+  stops <- grDevices::col2rgb(g$color)
+  expected <- vapply(1:3, function(channel) {
+    stats::approx(g$offset, stops[channel, ], at, rule = 2,
+                  ties = "ordered")$y
+  }, numeric(length(at)))
+  actual <- t(grDevices::col2rgb(fill[drawn]))
+  max(abs(matrix(expected, ncol = 3) - actual))
 }
 
 # A linear or log scale as the viewer's ramp: its stops between its two ends,
@@ -726,8 +856,10 @@ gradient_scale <- function(legend, aesthetics = "fill") {
   ggplot2::scale_fill_gradientn(
     aesthetics = aesthetics,
     name = legend$title, colours = g$color, values = g$offset,
-    limits = c(g$min, g$max), breaks = c(g$min, g$max),
-    labels = c(g$min_label, g$max_label), oob = squish,
+    limits = c(g$min, g$max),
+    # widened ends hold one value, the low one
+    breaks = c(g$min, if (!isTRUE(g$flat)) g$max),
+    labels = c(g$min_label, if (!isTRUE(g$flat)) g$max_label), oob = squish,
     transform = if (g$log) "log10" else "identity",
     na.value = missing_fill(legend)
   )
