@@ -87,3 +87,9 @@ test_that("a narrow ramp is not stretched to its rounded labels", {
   drawn <- grDevices::col2rgb(drawn_fills(widget, 1))
   expect_lte(max(abs(drawn - grDevices::col2rgb(cells$color))), 8)
 })
+
+test_that("one named color is a color, not a palette name", {
+  scale <- color_members(range = c(duck = "red"))$scale
+  expect_null(scale$scheme)
+  expect_equal(unclass(scale$range), "red")
+})

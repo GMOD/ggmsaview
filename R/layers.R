@@ -1180,12 +1180,16 @@ color_members <- function(range = NULL, domain = NULL, title = NULL,
   check_scale_type(type)
   invalid_label <- invalid_label %||%
     deprecated_arg(missing_label, "missing_label", "invalid_label")
-  if (!is.null(names(range))) {
+  named <- !is.null(names(range))
+  if (named) {
     domain <- domain %||% names(range)
     range <- unname(as.character(unlist(range)))
   }
+  # a named single string is one value's color, or a palette name that was
+  # taken from a named vector of them
   scheme <- is.character(range) && length(range) == 1 &&
-    !grepl("^#|\\(", range)
+    !grepl("^#|\\(", range) &&
+    !(named && tolower(range) %in% c(css_color_names, grDevices::colors()))
   manual <- !is.null(range) && !scheme && !is.null(domain) &&
     (is.null(type) || identical(type, "ordinal"))
   scale <- drop_null(list(
