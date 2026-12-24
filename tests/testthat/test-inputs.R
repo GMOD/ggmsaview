@@ -127,3 +127,10 @@ test_that("an R color name CSS lacks reaches the viewer as hex", {
   highlight <- geom_msa_highlight(start = 1, end = 2, color = "gray50")
   expect_equal(highlight$append$highlights[[1]]$color, "#7F7F7F")
 })
+
+test_that("sequences the viewer leaves out are named in a warning", {
+  expect_warning(msaview(c(a = "MK", a = "MR", b = "MK")), "'a' more than once")
+  expect_warning(msaview(c(A = "MK", B = "MR", E = "MK"), "(A:1,B:1);"), "no tip 'E'")
+  expect_no_warning(msaview(c("A x" = "MK", B = "MR"), "(A_x:1,B:1);"))
+  expect_no_warning(msaview(c("O'Brien" = "MK", B = "MR"), "('O''Brien':1,B:1);"))
+})

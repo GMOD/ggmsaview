@@ -385,6 +385,8 @@ msaview <- function(msa = NULL, tree = NULL, gff = NULL,
   tree_text <- if (is_url(tree)) NULL else convert_tree(tree)
   gff_text <- if (is_url(gff) || is.data.frame(gff)) NULL else convert_gff(gff)
 
+  warn_dropped_rows(msa_text, tree_text)
+
   # MSAViewer props; a NULL assigned with $<- drops the field, where a NULL in
   # list() would serialize as JSON null
   props <- list()
@@ -565,6 +567,42 @@ convert_msa <- function(msa) {
        ". Expected a file path, character string, named character vector, ",
        "character matrix, XStringSet, MultipleAlignment, DNAbin, AAbin, or ",
        "phyDat.")
+}
+
+# The viewer keeps one row for each name, and draws the rows its tree has, so
+# say which sequences of a FASTA alignment it leaves out
+warn_dropped_rows <- function(msa_text, tree_text) {
+  if (is.null(msa_text) || !grepl("^\\s*>", msa_text)) return(invisible())
+  lines <- strsplit(msa_text, "\r?\n")[[1]]
+  names <- sub("[[:space:]].*$", "",
+               sub("^>[[:space:]]*", "", grep("^>", lines, value = TRUE)))
+  # a header of ">" alone names nothing to report
+  names <- names[nzchar(names)]
+  repeated <- unique(names[duplicated(names)])
+  if (length(repeated) > 0) {
+    warning("the alignment names ", paste0("'", repeated, "'", collapse = ", "),
+            " more than once, and the viewer keeps one row for each name",
+            call. = FALSE)
+  }
+  # ape reads a quoted label otherwise than the viewer does, so a tree holding
+  # one is not checked
+  if (!is.null(tree_text) && !grepl("['\"]", tree_text) &&
+      grepl("(", tree_text, fixed = TRUE) &&
+      requireNamespace("ape", quietly = TRUE)) {
+    # ape takes a line break inside a tree for part of it
+    newick <- gsub("[\r\n]", "", tree_text)
+    tree <- tryCatch(suppressWarnings(ape::read.tree(text = newick)),
+                     error = function(e) NULL)
+    if (inherits(tree, "phylo")) {
+      absent <- setdiff(names, sanitize_names(tree$tip.label))
+      if (length(absent) > 0) {
+        warning("the tree has no tip ", paste0("'", utils::head(absent, 5), "'",
+                                              collapse = ", "),
+                if (length(absent) > 5) paste(" or", length(absent) - 5, "more"),
+                ", so the viewer leaves out the row", call. = FALSE)
+      }
+    }
+  }
 }
 
 # Each highlight serializes as one JSON object. `rows` has to stay an array
