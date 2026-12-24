@@ -135,12 +135,12 @@ list one legend. Without a color field the marks draw grey.
 \examples{
 \dontrun{
 isolates <- data.frame(label = c("A", "B", "C"),
-                       genome = c(29903, 30119, 29751),
+                       genome_length = c(29903, 30119, 29751),
                        year = c(2019, 2020, 2021),
                        host = c("bat", "human", "pangolin"))
 msaview(msa = "cov.aln", tree = "cov.nh") +
   geom_msa_rowdata(isolates) +
-  geom_msa_bar("genome", fill = "host", range = "dark2",
+  geom_msa_bar("genome_length", fill = "host", range = "dark2",
                name = "genome (bp)") +
   geom_msa_point("year", size = 5)
 }

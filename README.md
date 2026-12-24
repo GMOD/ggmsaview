@@ -237,7 +237,7 @@ msaview(msa = "h5.aln", tree = "h5.nh") +
                  labels = c("below 90%", "90 to 95%", "95% or more")) +
   filter_msa_rows("host", values = c("duck", "goose")) +
   facet_msa_rows("host") +
-  geom_msa_bar("genome", fill = "host", range = "dark2") +
+  geom_msa_bar("genome_length", fill = "host", range = "dark2") +
   geom_msa_tiplab("strain") +
   geom_msa_nodepoint(type = "threshold", domain = c(70, 95),
                      range = c("#d7191c", "#fdae61", "#1a9641"))
