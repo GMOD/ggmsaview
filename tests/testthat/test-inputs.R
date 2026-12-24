@@ -6,3 +6,8 @@ test_that("a factor of numbers draws the numbers, not its level codes", {
   expect_equal(link$append$columnTracks[[1]]$arcs[[1]][c("start", "end", "value")],
                list(start = 10, end = 20, value = 0.9))
 })
+
+test_that("a row_data key that is no column is an error", {
+  expect_error(geom_msa_rowdata(data.frame(label = "a", host = "x"), key = "sample"),
+               "no 'sample' column")
+})

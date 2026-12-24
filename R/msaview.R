@@ -590,6 +590,11 @@ convert_row_data <- function(data, key = NULL) {
       stop("row_data needs a 'label' or 'row' column naming each row, got ",
            paste(names(data), collapse = ", "))
     }
+    # a column number picks the key as data[[key]] does
+    if (is.character(key) && !key %in% names(data)) {
+      stop("row_data has no '", key, "' column, got ",
+           paste(names(data), collapse = ", "))
+    }
     fields <- setdiff(names(data), key)
     if (length(fields) == 0) {
       stop("row_data needs a field column beside '", key, "'")
