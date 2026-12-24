@@ -577,6 +577,7 @@ convert_highlights <- function(highlights) {
   unname(lapply(highlights, function(h) {
     if (!is.null(h$rows)) h$rows <- I(sanitize_names(h$rows))
     if (!is.null(h$row)) h$row <- sanitize_names(h$row)
+    if (!is.null(h$color)) h$color <- css_color(h$color)
     h
   }))
 }
@@ -615,6 +616,46 @@ convert_row_data <- function(data, key = NULL) {
   stats::setNames(lapply(data, as.list), sanitize_names(names(data)))
 }
 
+css_color_names <- strsplit(trimws("
+  aliceblue antiquewhite aqua aquamarine azure beige bisque black
+  blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse
+  chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan
+  darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta
+  darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen
+  darkslateblue darkslategray darkslategrey darkturquoise darkviolet
+  deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite
+  forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green
+  greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender
+  lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan
+  lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon
+  lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue
+  lightyellow lime limegreen linen magenta maroon mediumaquamarine
+  mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue
+  mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream
+  mistyrose moccasin navajowhite navy oldlace olive olivedrab orange
+  orangered orchid palegoldenrod palegreen paleturquoise palevioletred
+  papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red
+  rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna
+  silver skyblue slateblue slategray slategrey snow springgreen steelblue
+  tan teal thistle tomato turquoise violet wheat white whitesmoke yellow
+  yellowgreen
+"), "[[:space:]]+")[[1]]
+
+# An R color name CSS does not have, such as "gray80", as its hex, which the
+# viewer would otherwise draw black. A name both have keeps the CSS color.
+css_color <- function(x) {
+  if (is.factor(x)) x <- as.character(x)
+  if (!is.character(x)) return(x)
+  name <- tolower(x)
+  r_only <- !is.na(x) & name %in% grDevices::colors() &
+    !name %in% css_color_names
+  if (any(r_only)) {
+    x[r_only] <- grDevices::rgb(t(grDevices::col2rgb(name[r_only])),
+                                maxColorValue = 255)
+  }
+  x
+}
+
 # A color object as JSON, `list(field, value, scale = list(type, domain,
 # range, scheme, domainMin, ..., names, unknown, invalid), legend =
 # list(title, invalid))`, with the scale's `domain`, `range` and `names` kept
@@ -636,9 +677,14 @@ convert_color <- function(color, what = "a color object") {
     if (!is.null(scale[[member]])) {
       values <- unlist(scale[[member]])
       scale[[member]] <- I(if (member == "domain") scale_domain(values)
+                           else if (member == "range") css_color(as.character(values))
                            else as.character(values))
     }
   }
+  for (member in c("unknown", "invalid")) {
+    if (!is.null(scale[[member]])) scale[[member]] <- css_color(scale[[member]])
+  }
+  if (!is.null(color[["value"]])) color[["value"]] <- css_color(color[["value"]])
   color[["scale"]] <- if (length(scale) > 0) scale
   color[["legend"]] <- if (length(legend) > 0) legend
   color
@@ -649,6 +695,7 @@ convert_color <- function(color, what = "a color object") {
 convert_field_color <- function(color, what, constant = FALSE) {
   color <- as.list(color)
   if (constant && !is.null(color[["value"]]) && is.null(color[["field"]])) {
+    color[["value"]] <- css_color(color[["value"]])
     color
   } else if (is.null(color[["field"]])) {
     stop(what, " is missing 'field'",
@@ -1078,6 +1125,7 @@ convert_clades <- function(clades) {
     if (!is.null(clade$mrca)) clade$mrca <- I(sanitize_names(clade$mrca))
     if (!is.null(clade$range)) clade$range <- I(sanitize_names(clade$range))
     clade$tips <- as.integer(clade$tips)
+    if (!is.null(clade$color)) clade$color <- css_color(clade$color)
     if (is.null(clade$mark) && is.null(clade$op)) clade$mark <- "band"
     clade
   }))
@@ -1319,11 +1367,11 @@ convert_residue_scale <- function(scale) {
     drop_null(list(
       scheme = scale$scheme,
       domain = if (!is.null(scale$domain)) I(as.character(unlist(scale$domain))),
-      range = if (!is.null(scale$range)) I(as.character(unlist(scale$range)))
+      range = if (!is.null(scale$range)) I(css_color(as.character(unlist(scale$range))))
     ))
   } else if (named) {
     list(domain = I(names(scale)),
-         range = I(unname(as.character(unlist(scale)))))
+         range = I(css_color(unname(as.character(unlist(scale))))))
   } else if (is.character(scale) && length(scale) == 1) {
     list(scheme = scale)
   } else {
@@ -1598,7 +1646,7 @@ convert_arcs <- function(arcs) {
       if (is.null(arc[[field]])) stop("arc is missing '", field, "'")
       arc[[field]] <- to_numbers(arc[[field]])
     }
-    if (!is.null(arc$color)) arc$color <- as.character(arc$color)
+    if (!is.null(arc$color)) arc$color <- css_color(as.character(arc$color))
     if (!is.null(arc$value)) arc$value <- to_numbers(arc$value)
     arc
   }))

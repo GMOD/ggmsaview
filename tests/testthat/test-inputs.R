@@ -118,3 +118,12 @@ test_that("a row filter's bound given as text is a number, and a date warns", {
   expect_warning(convert_data_filter(list(field = "d", gte = as.Date("2004-01-01"))),
                  "compare numbers")
 })
+
+test_that("an R color name CSS lacks reaches the viewer as hex", {
+  expect_equal(css_color(c("gray80", "firebrick3", "green", "#abc", NA)),
+               c("#CCCCCC", "#CD2626", "green", "#abc", NA))
+  strip <- geom_msa_strip("host", range = c(duck = "gray80"))
+  expect_equal(unclass(strip$append$rowPanels[[1]]$encoding$color$scale$range), "#CCCCCC")
+  highlight <- geom_msa_highlight(start = 1, end = 2, color = "gray50")
+  expect_equal(highlight$append$highlights[[1]]$color, "#7F7F7F")
+})
