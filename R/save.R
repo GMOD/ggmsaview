@@ -49,6 +49,8 @@ msaview_save <- function(widget, file, width = 1200, scale = 2,
     stop("writing a .", ext, " needs the rsvg package: install.packages(\"rsvg\")")
   }
 
+  # the shell takes a quoted "~" for a directory of that name
+  file <- path.expand(file)
   props_file <- tempfile(fileext = ".json")
   on.exit(unlink(props_file), add = TRUE)
   writeLines(props_json(widget$x$props), props_file, useBytes = TRUE)
