@@ -1,0 +1,8 @@
+test_that("a factor of numbers draws the numbers, not its level codes", {
+  track <- geom_msa_track(data.frame(value = factor(c("0.5", "2"))), name = "x")
+  expect_equal(unclass(track$append$columnTracks[[1]]$values), c(0.5, 2))
+  arcs <- data.frame(start = factor("10"), end = factor("20"), value = factor("0.9"))
+  link <- geom_msa_track(name = "l", mark = "link", arcs = arcs)
+  expect_equal(link$append$columnTracks[[1]]$arcs[[1]][c("start", "end", "value")],
+               list(start = 10, end = 20, value = 0.9))
+})

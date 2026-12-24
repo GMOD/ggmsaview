@@ -1480,7 +1480,7 @@ convert_column_tracks <- function(tracks) {
       track$values <- if (track$mark == "text") {
         paste(unlist(track$values), collapse = "")
       } else {
-        I(as.numeric(unlist(track$values)))
+        I(to_numbers(unlist(track$values)))
       }
     }
     if (!is.null(track$arcs)) track$arcs <- convert_arcs(track$arcs)
@@ -1524,6 +1524,17 @@ free_track_id <- function(id, taken) {
   setdiff(tries, taken)[1]
 }
 
+# as.numeric() of a factor gives its level numbers, which is what a factor of
+# categories draws by, and a factor of numbers is read by its labels
+to_numbers <- function(x) {
+  if (is.factor(x)) {
+    labels <- as.character(x)
+    numbers <- suppressWarnings(as.numeric(labels))
+    if (all(!is.na(numbers) | is.na(labels))) return(numbers)
+  }
+  as.numeric(x)
+}
+
 # An arc track's pairs, as a data frame of start/end (+ optional color and
 # value) or a list of such lists. Both land as a JSON array of objects, and a
 # single arc stays an array rather than unboxing to one object. An NA leaves
@@ -1542,10 +1553,10 @@ convert_arcs <- function(arcs) {
     arc <- arc[!vapply(arc, function(v) length(v) == 1 && is.na(v), logical(1))]
     for (field in c("start", "end")) {
       if (is.null(arc[[field]])) stop("arc is missing '", field, "'")
-      arc[[field]] <- as.numeric(arc[[field]])
+      arc[[field]] <- to_numbers(arc[[field]])
     }
     if (!is.null(arc$color)) arc$color <- as.character(arc$color)
-    if (!is.null(arc$value)) arc$value <- as.numeric(arc$value)
+    if (!is.null(arc$value)) arc$value <- to_numbers(arc$value)
     arc
   }))
 }
