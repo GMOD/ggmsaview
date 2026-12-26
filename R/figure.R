@@ -818,16 +818,19 @@ fit_ramp <- function(legend, value, fill, ends, any = FALSE) {
   if (any || error <= 16) list(legend = legend, error = error)
 }
 
-# A ramp's ends as the viewer reads them: a log scale's floor is 1 where its
-# low end is not positive, and ends with no room between them draw every value
-# up to them in the first color and every value past them in the last, as ends
-# a hair apart do. The third number says they were widened. Ends that are no numbers follow the values.
+# A ramp's ends as the viewer reads them: a log scale whose low end is not
+# positive floors at 1, or at a hundredth of a high end no greater than 1, and
+# ends with no room between them draw every value up to them in the first color
+# and every value past them in the last, as ends a hair apart do. The third
+# number says they were widened. Ends that are no numbers follow the values.
 ramp_ends <- function(ends, log, seen) {
   if (length(ends) != 2 || !all(is.finite(ends))) {
     if (!length(seen)) return(NULL)
     ends <- range(seen)
   }
-  if (log && ends[1] <= 0) ends[1] <- 1
+  if (log && ends[1] <= 0) {
+    ends[1] <- if (ends[2] > 0 && ends[2] <= 1) ends[2] / 100 else 1
+  }
   flat <- ends[2] <= ends[1]
   if (flat) {
     ends[2] <- ends[1] + (if (log) ends[1] else max(abs(ends[1]), 1)) * 1e-8

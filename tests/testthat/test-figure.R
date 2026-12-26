@@ -292,6 +292,21 @@ test_that("a ramp strip draws through a gradient scale over its ends", {
   expect_gt(file.size(file), 1000)
 })
 
+test_that("a log strip whose low end is 0 floors where the viewer does", {
+  skip_if_not_installed("ggplot2")
+  skip_if_not_installed("patchwork")
+  small <- data.frame(name = years$name,
+                      p = c(0.01, 0.1, 1)[seq_along(years$name)])
+  w <- msaview(msa = msa) + geom_msa_rowdata(small) +
+    geom_msa_strip("p", type = "log", domain_min = 0, domain_max = 1)
+  lay <- msaview_layout(w)
+  p <- row_panel_plot(lay$row_panels[[1]], lay, 3)
+  scale <- p$scales$get_scales("fill")
+  expect_s3_class(scale, "ScaleContinuous")
+  expect_equal(scale$get_limits(), log10(c(0.01, 1)))
+  expect_equal(ramp_ends(c(0, 100), TRUE, numeric())[1:2], c(1, 100))
+})
+
 test_that("a threshold strip keys each interval under its own label", {
   skip_if_not_installed("ggplot2")
   w <- msaview(msa = msa) + geom_msa_rowdata(years) +
